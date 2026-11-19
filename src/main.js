@@ -158,7 +158,7 @@ function renderEditor(){
  if(!virtual){
   const row=put('div');row.className='actions';
   row.append(button('移动',()=>startPlacement(item.kind,item.id)),
-   button('旋转',()=>{item.angle+=Math.PI/4;syncItem(item);}),
+   button('旋转',()=>{item.angle+=Math.PI/4;syncItem(item);updateSound();}),
    button('移除',()=>{
     stopPlacement();items.delete(item.id);removeItem(item.id);audio.remove(item.id);
     state.selected=null;renderSources();renderEditor();updateSound();note('物品已移除。');

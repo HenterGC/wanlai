@@ -1,7 +1,7 @@
-import {acoustics} from './acoustics.js';
+import {acoustics,roomAcoustics,roomImpulse} from './acoustics.js';
 import {recordings,oneShots,synthesize} from './sounds.js';
 export class SoundHouse{
- constructor(changed){this.changed=changed;this.tracks=new Map();this.buffers=new Map();this.defaults=new Map();this.running=false;this.revisions=new Map();}
+ constructor(changed){this.changed=changed;this.tracks=new Map();this.defaults=new Map();this.running=false;this.revisions=new Map();}
  init(items){
   const Audio=window.AudioContext||window.webkitAudioContext;
   if(!Audio)throw Error('当前浏览器无法使用网页音频。');
@@ -10,6 +10,14 @@ export class SoundHouse{
   this.limiter=this.ctx.createDynamicsCompressor();
   this.limiter.threshold.value=-12;this.limiter.ratio.value=3;
   this.master.connect(this.limiter).connect(this.ctx.destination);
+  this.roomBus=this.ctx.createGain();
+  this.spaces=new Map(Object.entries(roomAcoustics).map(([room,profile],i)=>{
+   const convolver=this.ctx.createConvolver();
+   convolver.buffer=roomImpulse(this.ctx,profile,802+i*119);
+   const gain=this.ctx.createGain();gain.gain.value=0;
+   this.roomBus.connect(convolver).connect(gain).connect(this.master);
+   return [room,gain];
+  }));
   this.ctx.addEventListener('statechange',()=>{
    if(this.ctx.state!=='running'&&this.running){this.running=false;this.changed(false);}
   });
@@ -35,12 +43,14 @@ export class SoundHouse{
   const c=this.ctx,filter=c.createBiquadFilter();
   filter.type='lowpass';filter.Q.value=.48;
   const volume=c.createGain();volume.gain.value=0;
+  const ambience=c.createGain();ambience.gain.value=0;
+  filter.connect(ambience).connect(this.roomBus);
   const stereo=c.createStereoPanner?.();
   if(stereo)filter.connect(stereo).connect(volume);else filter.connect(volume);
   volume.connect(this.master);
   if(!this.defaults.has(item.kind))this.defaults.set(item.kind,synthesize(c,item.kind));
   const buffer=this.defaults.get(item.kind);
-  const track={kind:item.kind,filter,volume,stereo,buffer,start:0,end:buffer.duration,source:null,filename:null};
+  const track={kind:item.kind,filter,volume,ambience,stereo,buffer,start:0,end:buffer.duration,source:null,filename:null};
   this.tracks.set(item.id,track);
   if(!oneShots.has(item.kind))this.loop(track);
   const recording=recordings[item.kind];
@@ -75,7 +85,7 @@ export class SoundHouse{
  remove(id){
   const track=this.tracks.get(id);if(!track)return;
   if(track.source){try{track.source.source.stop();}catch{}}
-  track.volume.disconnect();track.filter.disconnect();track.stereo?.disconnect();
+  track.volume.disconnect();track.ambience.disconnect();track.filter.disconnect();track.stereo?.disconnect();
   this.tracks.delete(id);this.revisions.delete(id);
  }
  setBuffer(track,buffer,filename){
@@ -116,10 +126,15 @@ export class SoundHouse{
  update(state){
   if(!this.ctx)return;
   const now=this.ctx.currentTime;
+  if(this.lastRoom!==state.listener.room){
+   this.lastRoom=state.listener.room;
+   for(const [room,gain] of this.spaces)gain.gain.setTargetAtTime(Number(room===this.lastRoom),now,.15);
+  }
   for(const [id,t] of this.tracks){
    const item=state.items.get(id);if(!item)continue;
-   const {gain,cutoff,pan}=acoustics(item,state.listener,state);
+   const {gain,cutoff,pan,indirect}=acoustics(item,state.listener,state);
    t.volume.gain.setTargetAtTime(gain,now,.14);
+   t.ambience.gain.setTargetAtTime(indirect,now,.175);
    t.filter.frequency.setTargetAtTime(cutoff,now,.175);
    t.stereo?.pan.setTargetAtTime(pan,now,.13);
   }
