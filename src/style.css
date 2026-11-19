@@ -6,3 +6,4 @@
 .stage.placing .room-tag{pointer-events:none}.source button:last-child[aria-pressed=true]{background:#493d30;border-color:#c4a46e;color:#f5d2a0}#window[aria-pressed=true] b{color:#153d3d}
 #scene-notice{position:absolute;z-index:3;bottom:53px;left:50%;translate:-50%;width:max-content;max-width:94%;padding:8px 11px;border:1px solid #507b7c;border-radius:8px;background:#162c37ed;color:#b6f0de;font-size:13px;pointer-events:none}
 @media(max-width:820px){#controls{display:flex;flex-direction:column}#controls>section:first-child{order:-3}#library{order:-2}#edit{order:-1}#controls>section:nth-child(2){margin-top:10px}.room-tag{padding:6px 9px}.map-label.drip-tag:enabled{padding:6px 8px}}
+@media(max-width:410px){.room-tag[data-room=bed]{translate:calc(-50% + 13px) calc(-50% + 3px)}.drip-tag{translate:calc(-50% - 5px) 35%}}
