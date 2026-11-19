@@ -1,17 +1,25 @@
-import {animate,canvas,changeWall,pick,previewItem,removeItem,syncItem} from './scene.js';
-import {catalog,connections,exteriorGlassWalls,itemCategories,layout,roomNames} from './layout.js';
+import {animate,canvas,changeWall,pick,previewItem,removeItem,syncItem,highlightInteraction,lightFixtures,addFootprint} from './scene.js';
+import {catalog,connections,exteriorGlassWalls,itemCategories,layout,roomNames,walkTargets,streetPoint,restingSpots} from './layout.js';
 import {SoundHouse} from './audio.js';
 import {weatherProfiles} from './weather.js';
 import {createActivity,activityProfiles} from './activity.js';
 import {periods,presets,speeds,periodAt,formatTime,wrapMinutes} from './time.js';
+import {createWalker,createStreetLife,createSkyLife,groundAt} from './walk.js';
 const $=(selector)=>document.querySelector(selector);
 const put=(tag,text)=>{const node=document.createElement(tag);if(text)node.textContent=text;return node;};
 const option=(value,name)=>new Option(name,value);
 const button=(text,handler)=>{const el=put('button',text);el.type='button';el.addEventListener('click',handler);return el;};
 const press=(el,on)=>el.setAttribute('aria-pressed',String(on));
 const items=new Map(layout.starting.map(item=>[item.id,{...item}]));
+const walker=createWalker(walkTargets.bed),street=createStreetLife(),skyLife=createSkyLife();
+const streetWalker={id:'street-passer',kind:'passer',room:'yard',x:0,z:7.02,y:-.45,volume:.80,ambient:true};
+const streetDog={id:'street-dog',kind:'dog',room:'yard',x:6.7,z:5.5,y:-.28,volume:.40,ambient:true};
+const skyBird={id:'sky-bird',kind:'bird',room:'yard',x:0,y:4,z:-2,volume:.72,presence:0,ambient:true};
+const skyPlane={id:'sky-plane',kind:'plane',room:'yard',x:0,y:7,z:-7,volume:1.4,presence:0,ambient:true};
+for(const item of [streetWalker,streetDog,skyBird,skyPlane])items.set(item.id,item);
+let seatIntent=null,rest=null;
 const state={
- items,wallMaterials:new Map(),listener:{room:'bed',x:.66,z:2.58},
+ items,wallMaterials:new Map(),listener:walker.pose,passer:null,flight:null,snowCover:0,lightOverrides:new Map(),
  opened:false,lights:{bed:true,living:true,kitchen:true,yard:true},time:'night',minute:presets.night,timeRunning:false,timeSpeed:120,weather:'rain',rain:true,audioPlaying:false,selected:null,placing:null,bucket:null,
 };
 let nextId=0,wall='bed-out',wallScope='all',candidate=null,noticeTimer;
@@ -93,14 +101,55 @@ function updateSound(){
  state.bucket=Array.from(items.values()).find(item=>item.kind==='bucket'&&item.room==='yard'&&Math.hypot(item.x-layout.drip.x,item.z-layout.drip.z)<.23);
  audio.update(state);
 }
-function setListener(room,x,z,y=0,placeName=null){
- const center=layout.rooms.find(entry=>entry.id===room);
- state.listener={room,x:x??center.x,z:z??center.z,y,placeName};
- renderListener();renderWalls();updateSound();
+function walkTo(target){
+ if(!walker.go(target,Array.from(items.values()))){note('这里走不过去，试试附近的空地。');return false;}
+ return true;
+}
+function setListener(room,x,z){
+ const target=x===undefined?walkTargets[room]:{x,z};
+ if(!target)return;
+ seatIntent=null;
+ if(rest){rest.leaving=true;rest.next={...target,room};return;}
+ walkTo({...target,room});
+}
+function restAt(id){
+ if(rest){
+  rest.leaving=true;
+  rest.next=null;
+  seatIntent=rest.id===id?null:id;
+  return;
+ }
+ seatIntent=walkTo(restingSpots[id].approach)?id:null;
+}
+$('#stand').onclick=()=>{if(rest){seatIntent=null;rest.next=null;rest.leaving=true;}};
+function updateRest(dt){
+ if(!rest&&seatIntent&&!walker.pose.moving&&!walker.pose.target){
+  const target=restingSpots[seatIntent];
+  rest={id:seatIntent,target,from:{...walker.pose},amount:0,leaving:false,next:null};
+  seatIntent=null;
+ }
+ if(!rest)return false;
+ rest.amount=Math.max(0,Math.min(1,rest.amount+dt*(rest.leaving?-2.64:2.14)));
+ if(rest.leaving&&rest.amount===0){
+  const next=rest.next;rest=null;state.listener=walker.pose;$('#stand').hidden=true;
+  if(seatIntent)restAt(seatIntent);else if(next)walkTo(next);
+  return true;
+ }
+ const {from,target,amount}=rest,w=amount*amount*(3-2*amount);
+ const blend=(a,b)=>a+(b-a)*w;
+ state.listener={...from,x:blend(from.x,target.x),y:blend(from.y,target.y),z:blend(from.z,target.z),
+  angle:from.angle+Math.atan2(Math.sin(target.angle-from.angle),Math.cos(target.angle-from.angle))*w,
+  moving:false,posture:target.posture,postureProgress:w,earHeight:blend(.82,target.posture==='lie'?.17:.62),restLabel:target.result};
+ $('#stand').hidden=false;
+ return true;
+}
+function replanWalk(){
+ const target=walker.pose.target;
+ if(target)walker.go(groundAt(target.x,target.z),Array.from(items.values()));
 }
 function renderListener(){
  const name=state.listener.placeName??roomNames[state.listener.room];
- roomSelect.value=state.listener.room;$('#position').textContent='◉ 听音点 · '+name;
+ roomSelect.value=state.listener.room;$('#position').textContent='◉ '+name+(state.listener.restLabel?' · '+state.listener.restLabel:'');
 }
 roomSelect.onchange=()=>setListener(roomSelect.value);
 renderListener();
@@ -157,6 +206,12 @@ clockInput.onchange=()=>{
  setClock(hour*60+minute);
 };
 for(const el of document.querySelectorAll('button[data-time]'))el.onclick=()=>setClock(presets[el.dataset.time]);
+clockReadout.onclick=()=>{
+ if($('#controls').hidden)toggleControls();
+ showPanel('environment');$('#clock-controls').open=true;
+ if(matchMedia('(max-width: 820px)').matches)$('#clock-controls').scrollIntoView({block:'nearest',behavior:'smooth'});
+ clockInput.focus({preventScroll:true});
+};
 const edit=$('#edit');
 const tabs=Array.from($('#panel-tabs').children);
 function showPanel(name,focus=false){
@@ -193,7 +248,7 @@ function renderSources(){
  const root=$('#sources');root.replaceChildren();
  const sorted=Array.from(items.values()).sort((a,b)=>(sounds.indexOf(a.kind)+sounds.length)%sounds.length-(sounds.indexOf(b.kind)+sounds.length)%sounds.length);
  for(const item of sorted){
-  if(item.glassWall||!catalog[item.kind].sound)continue;
+  if(item.glassWall||item.ambient||!catalog[item.kind].sound)continue;
   if((item.kind==='thunder'&&state.weather!=='storm')||(item.kind==='windowRain'&&!state.rain))continue;
   const row=put('div');row.className='source';
   const pickButton=button(itemName(item),()=>selectItem(item.id));
@@ -226,7 +281,7 @@ function renderEditor(){
   const file=put('input');file.type='file';file.accept='audio/*,.wav,.mp3,.m4a,.ogg';
   const label=put('label','替换录音');
   label.append(file);root.append(label);
-  const recordedLabel={'tv-bulletin.mp3':'本地新闻简报 · 普通话合成播报','dog-bark.mp3':'真实狗叫录音'};
+  const recordedLabel={'tv-culture.mp3':'中国新闻网 · 真人新闻轮播','dog-bark.mp3':'真实狗叫录音'};
   const asset=put('p',recordedLabel[track?.filename]||track?.filename||'原创合成试听音');asset.title=asset.textContent;asset.style.overflowWrap='anywhere';root.append(asset);
   file.onchange=async()=>{
    const chosen=file.files?.[0];if(!chosen)return;
@@ -247,7 +302,7 @@ function renderEditor(){
     Object.assign(field,{type:'number',min:'0',max:String(track.buffer.duration),step:'.001',value:String(Number(value.toFixed(6)))});
     label.append(field);range.append(label);return field;
    }
-   const eventSound=Boolean(activityProfiles[item.kind])||['bucket','chime'].includes(item.kind);
+   const eventSound=Boolean(activityProfiles[item.kind])||['bucket','chime','pan'].includes(item.kind);
    const from=timeField('起点（秒）',track.start),to=timeField('终点（秒）',track.end);
    root.append(range,button(eventSound?'应用触发片段':'应用循环片段',()=>{
     try{
@@ -260,10 +315,10 @@ function renderEditor(){
  if(!virtual){
   const row=put('div');row.className='actions';
   row.append(button('移动',()=>startPlacement(item.kind,item.id)),
-   button('旋转',()=>{item.angle+=Math.PI/4;syncItem(item);updateSound();}),
+   button('旋转',()=>{item.angle+=Math.PI/4;syncItem(item);updateSound();replanWalk();}),
    button('移除',()=>{
     stopPlacement();items.delete(item.id);removeItem(item.id);audio.remove(item.id);
-    state.selected=null;renderSources();renderEditor();updateSound();note('物品已移除。');
+    state.selected=null;renderSources();renderEditor();updateSound();renderLights();note('物品已移除。');
    }));
   root.append(row);
  }
@@ -298,10 +353,14 @@ function place(event,point){
  const placing=state.placing;
  if(point)candidate=point;else updatePreview(event,false);
  if(!candidate){note('这个位置无法放置。'+surfaceText[catalog[placing.kind].surface]+'。');return;}
+ if(candidate.y<.2&&catalog[placing.kind].surface!=='hang'&&
+    Math.hypot(candidate.x-state.listener.x,candidate.z-state.listener.z)<.34){
+  note('这儿有人站着，换个落点。');return;
+ }
  const old=items.get(placing.id);
  const entry=old??{id:'item-'+(++nextId),kind:placing.kind,muted:false,volume:placing.kind==='chime'?.42:.78,angle:0};
  Object.assign(entry,candidate);items.set(entry.id,entry);
- syncItem(entry);audio.add(entry);stopPlacement();updateSound();
+ syncItem(entry);audio.add(entry);stopPlacement();updateSound();renderLights();replanWalk();
  selectItem(entry.id,'objects');
  const message=itemName(entry)+(state.bucket?.id===entry.id?'放在滴水点。等待下一滴雨。':'已放好。');
  note(message);
@@ -313,22 +372,35 @@ function place(event,point){
  }
 }
 const lightButtons=$('#light-buttons');
+const groupLights=(room)=>Array.from(lightFixtures.entries()).filter(([,zone])=>zone===room);
+const isLightOn=(id,zone)=>state.lightOverrides.get(id)??state.lights[zone];
+function groupOn(room,all=true){
+ const entries=groupLights(room);
+ return entries.length?(all?entries.every(([id])=>isLightOn(id,room)):entries.some(([id])=>isLightOn(id,room))):state.lights[room];
+}
+function switchGroup(room,on){
+ state.lights[room]=on;
+ for(const [id] of groupLights(room))state.lightOverrides.delete(id);
+}
 const allLights=button('',()=>{
- const on=Object.values(state.lights).some(value=>!value);
- for(const room of Object.keys(state.lights))state.lights[room]=on;
+ const on=Object.keys(state.lights).some(room=>!groupOn(room));
+ for(const room of Object.keys(state.lights))switchGroup(room,on);
  renderLights();
 });
 lightButtons.append(allLights);
 for(const room of ['living','kitchen','bed','yard']){
  const el=button(room==='yard'?'室外':roomNames[room],()=>{
-  state.lights[room]=!state.lights[room];renderLights();
+  switchGroup(room,!groupOn(room));renderLights();
  });
  el.dataset.light=room;lightButtons.append(el);
 }
 function renderLights(){
- const allOn=Object.values(state.lights).every(Boolean);
+ const allOn=Object.keys(state.lights).every(room=>groupOn(room));
  allLights.textContent=allOn?'关闭全部灯光':'打开全部灯光';
- for(const el of lightButtons.querySelectorAll('[data-light]'))press(el,state.lights[el.dataset.light]);
+ for(const el of lightButtons.querySelectorAll('[data-light]')){
+  const room=el.dataset.light;
+  el.setAttribute('aria-pressed',groupOn(room)?'true':groupOn(room,false)?'mixed':'false');
+ }
 }
 renderLights();
 let category=itemCategories[0];
@@ -347,30 +419,42 @@ for(const choice of itemCategories){
 renderLibrary();
 canvas.addEventListener('listen-room',event=>{
  if(state.placing)return;
- const area=layout.outdoorAreas.find(o=>o.id===event.detail);
- if(area)setListener(area.room,area.x,area.z,area.y,area.name);
+ const area=event.detail===streetPoint.id?streetPoint:layout.outdoorAreas.find(o=>o.id===event.detail);
+ if(area)setListener(area.room,area.x,area.z);
  else setListener(event.detail);
 });
 canvas.addEventListener('place-drip',()=>{
  if(state.placing?.kind==='bucket')place(null,{...layout.drip,y:0,area:null,placeName:null,angle:items.get(state.placing.id)?.angle??0});
 });
-canvas.addEventListener('pointermove',event=>{if(state.placing)updatePreview(event);});
+canvas.addEventListener('pointermove',event=>{if(state.placing){highlightInteraction(null);updatePreview(event);}else highlightInteraction(event);});
 canvas.addEventListener('pointerdown',event=>{if(state.placing)updatePreview(event);});
-canvas.addEventListener('pointerleave',()=>{if(state.placing)previewItem('',null);});
+canvas.addEventListener('pointerleave',()=>{highlightInteraction(null);if(state.placing)previewItem('',null);});
+async function cook(item){
+ if(!audio.running&&!play.disabled)await play.onclick();
+ item.activity={at:sceneClock,duration:1.65};
+ audio.hit(item.id,.94,{duration:1.44,randomStart:true,rateSpread:.025});
+}
 canvas.addEventListener('click',event=>{
  if(state.placing){place(event);return;}
  const hit=pick(event);
  if(!hit)return;
  if(hit.window){toggleWindow();return;}
- if(hit.item){selectItem(hit.item,'objects');return;}
+ if(hit.rest){restAt(hit.rest);return;}
  if(hit.light){
-  state.lights[hit.light]=!state.lights[hit.light];renderLights();return;
+  const zone=typeof hit.zone==='function'?hit.zone():hit.zone;
+  if(zone){state.lightOverrides.set(hit.light,!isLightOn(hit.light,zone));renderLights();}
+  return;
+ }
+ if(hit.item){
+  const item=items.get(hit.item);
+  if(item?.kind==='pan'&&!event.shiftKey){cook(item);return;}
+  selectItem(hit.item,'objects');return;
  }
  if(hit.wall){
   wall=hit.wall;wallScope='single';if($('#controls').hidden)toggleControls();showPanel('environment');$('#walls').open=true;renderWalls();
   note('已选中'+layout.walls.find(w=>w.id===wall).name+'。');return;
  }
- if(hit.room)setListener(hit.room,hit.x,hit.z,hit.baseY??hit.ground??0,hit.placeName);
+ if(hit.room)setListener(hit.room,hit.x,hit.z);
 });
 document.addEventListener('keydown',event=>{if(event.key==='Escape')stopPlacement();});
 function toggleControls(){
@@ -379,12 +463,60 @@ function toggleControls(){
  control.setAttribute('aria-expanded',String(!root.hidden));
 }
 $('#collapse').onclick=toggleControls;
-for(const item of items.values())syncItem(item);
+for(const item of items.values())if(!item.ambient)syncItem(item);
 renderSources();updateWeather();renderEditor();
-animate(()=>state,id=>audio.hit(id,.88),strength=>{
- for(const item of items.values())if(item.kind==='chime')audio.hit(item.id,strength);
-},(dt,now)=>{
+let lastSound=0,lastLabel='',foot=1,wasMoving=false,sceneClock=0;
+const chimesNear=new Set();
+function footSurface(point){
+ if(point.room==='yard'&&state.snowCover*(point.snowFactor??1)>.34)return 'snow';
+ if(point.room==='yard'&&state.rain&&point.surface!=='grass')return 'wet';
+ return point.surface;
+}
+animate(()=>state,id=>audio.hit(id,.88),(dt,now)=>{
+ sceneClock=now;
  if(state.timeRunning)setClock(state.minute+dt*state.timeSpeed/60);
+ const nextSnow=weatherProfiles[state.weather].snow;
+ state.snowCover+=(nextSnow-state.snowCover)*(1-Math.exp(-dt*.64));
+ const walked=walker.tick(dt,(point,angle,side)=>{
+  const surface=footSurface(point);
+  audio.footstep(surface);
+  if(surface==='snow')addFootprint(point,angle,side,now);
+ });
+ const moved=updateRest(dt)||walked;
+ const label=(state.listener.placeName??state.listener.room)+(state.listener.restLabel??'');
+ if(walked)for(const item of items.values())if(item.kind==='chime'){
+  const distance=Math.hypot(item.x-state.listener.x,item.z-state.listener.z);
+  if(distance>1.05||item.room!==state.listener.room){chimesNear.delete(item.id);continue;}
+  if(distance<.75&&!chimesNear.has(item.id)){
+   chimesNear.add(item.id);item.activity={at:now,duration:1.10};
+   audio.update(state);audio.hit(item.id,.58);
+  }
+ }
+ if(label!==lastLabel){lastLabel=label;renderListener();renderWalls();}
+ $('#position').classList.toggle('walking',walker.pose.moving);
+ const dogEnabled=state.weather!=='storm';
+ state.passer=street(dt,point=>{
+  Object.assign(streetWalker,point);audio.update(state);
+  const surface=footSurface(point);audio.footstep(surface,true);
+  if(surface==='snow'){foot*=-1;addFootprint(point,point.angle,foot,now);}
+ },()=>{
+  if(!dogEnabled)return;
+  const dog=Array.from(items.values()).find(item=>item.kind==='dog'&&!item.muted&&!item.ambient&&Math.hypot(item.x-streetWalker.x,item.z-streetWalker.z)<4);
+  audio.hit(dog?.id??streetDog.id,.74,{duration:2.2,randomStart:true});
+ });
+ if(state.passer)Object.assign(streetWalker,state.passer);
+ else streetWalker.presence=0;
+ state.flight=skyLife(dt,state,(pose,duration)=>{
+  const source=pose.kind==='bird'?skyBird:skyPlane;
+  Object.assign(source,pose);audio.update(state);
+  audio.hit(source.id,.78,{duration,rateSpread:.018});
+ });
+ if(state.flight)Object.assign(state.flight.kind==='bird'?skyBird:skyPlane,state.flight);
+ else {skyBird.presence=0;skyPlane.presence=0;}
+ if(((moved||state.passer||state.flight||Math.abs(nextSnow-state.snowCover)>.005)&&now-lastSound>.064)||(wasMoving&&!moved)){
+  lastSound=now;audio.update(state);
+ }
+ wasMoving=moved;
  if(!audio.running)return;
  activities(dt,state,(item,strength,options)=>{
   if(item.kind==='thunder')state.lightning=now;

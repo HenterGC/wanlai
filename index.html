@@ -8,13 +8,13 @@
 <label class="weather-select"><span>天气</span><select id="weather-select" aria-label="选择天气"></select></label>
 </div>
 <div id="scene"></div><div id="placement" hidden></div><div id="scene-notice" role="status" hidden></div>
-<div class="scene-foot"><span id="position">◉ 听音点 · 卧室</span><span class="clock-weather"><b id="clock-readout">22:30</b><span id="weather">雨夜</span></span></div>
+<div class="scene-foot"><span id="position">◉ 卧室</span><button id="stand" hidden>起身</button><span class="clock-weather"><button id="clock-readout" type="button" aria-label="设置时间">22:30</button><span id="weather">雨夜</span></span></div>
 </section>
 <aside>
 <section class="listen"><div class="section-title">听音点 <button id="collapse" aria-expanded="true">收起面板</button></div>
 <select id="room" aria-label="选择听音房间"></select>
 <button id="play">▶　开始试听</button>
-<p>支持外放，戴耳机可体验声音方向</p>
+<p>点地面行走。支持外放，戴耳机可体验方向。</p>
 <button id="window" class="wide" aria-pressed="false"><span>卧室外窗</span><b>关闭</b></button>
 </section>
 <div id="controls">
@@ -44,9 +44,9 @@
 </section>
 <details id="edit" hidden><summary id="edit-title">编辑物品</summary><div id="editor"></div></details>
 <details id="credits"><summary>录音来源</summary><div class="credit-list">
-<p>电视节目为原创虚构本地新闻简报，使用 <a href="https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh">Kokoro 普通话合成语音</a> 制作。</p>
+<p>中国新闻网历史新闻实录，按天气主题搭配节目。<a href="https://commons.wikimedia.org/wiki/File:2020年10月27日_“中国北极”漠河发布暴雪预警_降雪量已达入秋最大级别.webm">雪情</a> · <a href="https://commons.wikimedia.org/wiki/File:2021年1月25日_探访中国首个雨水交易地：雨水变资产_节水又经济.webm">雨水利用</a> · <a href="https://commons.wikimedia.org/wiki/File:2020年8月3日_直击防抗台风“黑格比”_：渔船回港_渔排人员转移.webm">台风</a> · <a href="https://commons.wikimedia.org/wiki/File:2020年11月16日_看沈阳故宫独具特色的文创产品.webm">文化新闻</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></p>
 <p>狗叫录音 · 维基共享资源 Armartinell · <a href="https://commons.wikimedia.org/wiki/File:Perro_ladrando.ogg">原录音</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></p>
-<p>狗叫录音做过电平和低频调整。其余声音为原创合成。</p>
+<p>电视声音做过节选和窄带处理，狗叫录音做过电平和低频调整。环境音和脚步为原创合成。</p>
 </div></details><div id="status" role="status" aria-live="polite"></div>
 </div>
 </aside>

@@ -1,6 +1,6 @@
 // 原创临时合成试听音。项目录音可放到 audio/，见 README。
 export const recordings={
- tv:'audio/tv-bulletin.mp3',pan:null,chime:null,rain:null,radio:null,fan:null,clock:null,bucket:null,air:null,
+ tv:'audio/tv-culture.mp3',pan:null,chime:null,rain:null,radio:null,fan:null,clock:null,bucket:null,air:null,
  person:null,dog:'audio/dog-bark.mp3',bird:null,cat:null,speaker:null,thunder:null,windowRain:null,
 };
 const TAU=2*Math.PI;
@@ -196,6 +196,34 @@ function footsteps(ctx){
   }
  });
 }
+const steps={
+ snow:[.31,240,740,49,24,.22,.32,.16,.07,85],
+ carpet:[.18,186,570,95,39,.34,.21,.064,.04,109],
+ grass:[.27,375,1740,67,26,.58,.21,.24,.16,83],
+ wood:[.25,640,1930,121,27,1.20,.23,.075,.03,158],
+ asphalt:[.24,790,3500,159,32,.83,.20,.16,.16,94],
+ stone:[.23,1010,4900,253,39,1.03,.15,.14,.14,121],
+ wet:[.31,665,4650,141,26,.81,.16,.26,.23,106],
+};
+export function walkingStep(ctx,surface,variation){
+ const [duration,bass,texture,attack,decay,knock,body,edge,toeLevel,pitch]=steps[surface]??steps.stone;
+ return render(ctx,duration,447+variation*61,(out,sr,random)=>{
+  const smooth=coefficient(bass,sr),grit=coefficient(texture,sr);
+  let low=0,grain=0;
+  for(let i=0;i<out.length;i++){
+   const t=i/sr,n=random()*2-1;
+   low+=smooth*(n-low);grain+=grit*(n-grain);
+   const heel=Math.min(1,t*attack)*Math.exp(-t*decay);
+   const scrape=Math.max(0,t-(surface==='wet'?.023:.043));
+   const toe=Math.min(1,scrape*44)*Math.exp(-scrape*(surface==='wet'?17:26));
+   const thud=sine(pitch+variation*6,t)*.145*knock*heel*Math.exp(-t*15);
+   const tick=(n-grain)*heel*.065*edge*Math.exp(-t*69);
+   const tread=heel*(low*body+(grain-low)*edge);
+   const spatter=surface==='wet'?toe*.036*sine(941-2800*scrape,scrape)*Math.exp(-scrape*15):0;
+   out[i]=thud+tread+tick+toe*(grain-low)*toeLevel+spatter;
+  }
+ });
+}
 function birdCall(ctx){
  return render(ctx,1.72,936,(out,sr)=>{
   for(const [at,pitch] of [[.09,1720],[.38,2190],[.76,1990],[1.09,1830]]){
@@ -236,6 +264,19 @@ function thunder(ctx){
   }
  });
 }
+function airplane(ctx){
+ return render(ctx,13,703,(out,sr,random)=>{
+  let slow=0,body=0,hiss=0;
+  const a=coefficient(55,sr),b=coefficient(255,sr),c=coefficient(1150,sr);
+  for(let i=0;i<out.length;i++){
+   const t=i/sr,n=2*random()-1;
+   slow+=a*(n-slow);body+=b*(n-body);hiss+=c*(n-hiss);
+   const fade=Math.min(t*.35,1,(13-t)*.48);
+   const turbine=sine(96,t)*.042+sine(194,t)*.022+sine(314,t)*.010;
+   out[i]=fade*(turbine+.66*slow+.56*(body-slow)+.25*(hiss-body))*(.96+.055*sine(2.79,t));
+  }
+ });
+}
 function barkFallback(ctx){
  return render(ctx,3.4,530,(out,sr,random)=>{
   for(const [at,pitch] of [[.27,205],[1.03,183],[1.47,195]]){
@@ -248,7 +289,7 @@ function barkFallback(ctx){
   }
  });
 }
-export const oneShots=new Set(['bucket','chime']);
+export const oneShots=new Set(['bucket','chime','passer','pan','plane']);
 export function synthesize(ctx,kind,weather='rain'){
  if(kind==='rain')return rain(ctx,weather);
  if(kind==='pan')return skillet(ctx);
@@ -257,10 +298,11 @@ export function synthesize(ctx,kind,weather='rain'){
  if(kind==='speaker')return speakerMusic(ctx);
  if(kind==='cat')return catCall(ctx);
  if(kind==='clock')return clock(ctx);
- if(kind==='person')return footsteps(ctx);
+ if(kind==='person'||kind==='passer')return footsteps(ctx);
  if(kind==='bird')return birdCall(ctx);
  if(kind==='dog')return barkFallback(ctx);
  if(kind==='thunder')return thunder(ctx);
+ if(kind==='plane')return airplane(ctx);
  if(kind==='windowRain')return glassRain(ctx,weather);
  if(oneShots.has(kind))return strike(ctx,kind==='bucket');
  return ambient(ctx,kind==='fan');

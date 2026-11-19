@@ -28,3 +28,7 @@
 #credits summary{padding:6px 1px;font-size:12px;font-weight:400}
 #status{margin-top:8px}
 @media(max-width:820px){#controls{display:block}.listen{margin-bottom:12px}#panel-tabs{margin-bottom:9px}}
+#clock-readout{font-variant-numeric:tabular-nums;color:#bdebdf;border:0;background:transparent;min-height:0;border-radius:4px;padding:0 2px;line-height:1.4;font-weight:750;pointer-events:auto}
+#clock-readout:hover,#clock-readout:focus-visible{color:#f4fff9;background:#34584f}
+#position.walking{color:#ddf4d9}#light-buttons button[aria-pressed=mixed]{border-color:#6ca89b;color:#adf0d9} 
+#stand{min-height:30px;padding:4px 9px;pointer-events:auto;background:#234248;border-color:#6a9d94;color:#d6f4ee}

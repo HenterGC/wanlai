@@ -2,7 +2,7 @@ export const roomNames={bed:'卧室',living:'客厅',kitchen:'厨房',yard:'庭�
 export const catalog=Object.fromEntries([
  ['tv','电视','table'],['pan','炒锅','table'],['chime','风铃','hang'],['radio','收音机','table'],
  ['fan','风扇','floor'],['clock','挂钟','hang'],['bucket','铁桶','floor'],['plant','盆栽','floor'],
- ['rain','庭院雨声','floor'],['air','环境底声','floor'],['thunder','远雷','floor'],['windowRain','雨打玻璃','floor'],
+ ['passer','路过脚步','floor'],['plane','远处飞机','floor'],['rain','庭院雨声','floor'],['air','环境底声','floor'],['thunder','远雷','floor'],['windowRain','雨打玻璃','floor'],
  ['person','散步的人','outdoor'],['dog','小狗','outdoor'],['bird','小鸟','outdoor'],['cat','小猫','outdoor'],
  ['speaker','音响','floorOrTable'],['bench','庭院长椅','outdoor'],['bicycle','自行车','outdoor'],['lamp','台灯','table'],
 ].map(([id,name,surface])=>[id,{name,surface,sound:!['plant','bench','bicycle','lamp'].includes(id)}]));
@@ -64,3 +64,20 @@ export const connections=[
  ['living','kitchen','divider',.57,1900],['living','yard','living-out',.40,1040],
  ['bed','kitchen','bed-inner',.39,1270],['kitchen','yard','kitchen-side',.32,920],
 ];
+
+// Real gaps in the existing geometry. The bedroom window carries sound but people use the door.
+export const passages=[
+ {rooms:['yard','living'],x:-2.66,z:0,axis:'z',width:3.08},
+ {rooms:['living','kitchen'],x:0,z:-1.08,axis:'x',width:1.84},
+ {rooms:['kitchen','bed'],x:.81,z:0,axis:'z',width:.84},
+];
+export const walkTargets={
+ bed:{x:.65,z:2.55},living:{x:-1.21,z:-.76},kitchen:{x:1.27,z:-1.05},yard:{x:-2.12,z:2.63},
+};
+
+export const streetPoint={id:'street',name:'街边',room:'yard',x:-.88,z:7.1,y:-.474};
+export const restingSpots={
+ chair:{label:'坐门口椅子',result:'坐着',approach:{x:-2.60,z:4.90,room:'yard'},x:-3.02,z:4.91,y:.015,angle:Math.PI*.15,posture:'sit'},
+ sofa:{label:'坐沙发',result:'坐着',approach:{x:-1.23,z:-1.38,room:'living'},x:-2.07,z:-1.54,y:.10,angle:Math.PI,posture:'sit'},
+ bed:{label:'躺床上',result:'躺着',approach:{x:.69,z:2.66,room:'bed'},x:2.56,z:2.42,y:.72,angle:-Math.PI*.39,posture:'lie'},
+};

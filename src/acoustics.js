@@ -1,4 +1,4 @@
-import {connections} from './layout.js';
+import {connections,passages} from './layout.js';
 const materials={
  brick:{gain:.81,cutoff:.73},wood:{gain:1.59,cutoff:2.18},glass:{gain:1.19,cutoff:3.64},
 };
@@ -10,46 +10,86 @@ export const roomAcoustics={
  kitchen:{tail:.43,decay:4.1,absorption:4300,reflections:[.012,.025,.051],level:.73},
  yard:{tail:.16,decay:6.5,absorption:2500,reflections:[.044,.083],level:.16},
 };
-export function acoustics(item,listener,{opened,wallMaterials,rain,time,weather}){
- const sameRoom=item.room===listener.room;
- let transmission=1,barrierCutoff=18000;
- if(!sameRoom){
-  const edge=connections.find(([a,b])=>(a===item.room&&b===listener.room)||(b===item.room&&a===listener.room));
-  if(edge){
-   const [,,wall,loss,hz]=edge;
-   const material=materials[wallMaterials.get(wall)]??{gain:1,cutoff:1};
-   transmission=loss*material.gain;
-   barrierCutoff=hz*material.cutoff;
-   if(wall==='bed-out'&&opened){
-    const windowDistance=Math.hypot(listener.x-4.35,listener.z-1.85);
-    transmission=.91/(1+.055*windowDistance);
-    barrierCutoff=10900/(1+.073*windowDistance);
-   }
+const lerp=(a,b,w)=>a+(b-a)*w;
+const windowPoint={x:4.5,z:1.85};
+const doorwayRoutes=new Map();
+for(const origin of ['living','kitchen','bed','yard']){
+ const pending=[[origin,[]]],visited=new Set([origin]);
+ while(pending.length){
+  const [room,route]=pending.shift();
+  doorwayRoutes.set(origin+':'+room,route);
+  for(const door of passages.filter(p=>p.rooms.includes(room))){
+   const next=door.rooms.find(name=>name!==room);
+   if(visited.has(next))continue;
+   visited.add(next);pending.push([next,[...route,door]]);
   }
  }
+}
+function transmissionFor(source,from,to,listener,opened,wallMaterials){
+ if(from===to)return {transmission:1,cutoff:18000,x:source.x,z:source.z,routeExtra:0};
+ const route=doorwayRoutes.get(to+':'+from)??[];
+ const edge=connections.find(([a,b])=>(a===from&&b===to)||(a===to&&b===from));
+ const [,,wall,loss=.22,hz=850]=edge??[];
+ const material=materials[wallMaterials.get(wall)]??{gain:1,cutoff:1};
+ const door=route[0];
+ const doorDistance=door?Math.hypot(listener.x-door.x,listener.z-door.z):0;
+ // The path through one opening stays stronger than the leak through a solid wall.
+ // Additional turns lose both level and high-frequency detail.
+ const ratio=door?clamp((.96/(1+doorDistance*.34))*Math.pow(.64,route.length-1),.11,.92):0;
+ let result={
+  transmission:lerp(loss*material.gain,.95,ratio),
+  cutoff:Math.min(17000,hz*material.cutoff+7800*ratio**1.26),
+  x:lerp(source.x,door?.x??source.x,.81),z:lerp(source.z,door?.z??source.z,.81),
+  routeExtra:route.length>1?.62*(route.length-1):0,
+ };
+ if(wall==='bed-out'&&opened){
+  const d=Math.hypot(listener.x-windowPoint.x,listener.z-windowPoint.z);
+  result={transmission:.89/(1+.067*d),cutoff:9800/(1+.081*d),x:lerp(source.x,windowPoint.x,.71),z:lerp(source.z,windowPoint.z,.71),routeExtra:.24};
+ }
+ return result;
+}
+function soundPath(source,from,listener,opened,materials){
+ const to=listener.room;
+ const path=transmissionFor(source,from,to,listener,opened,materials);
+ const door=passages.find(p=>p.rooms.includes(to)&&
+  (p.axis==='z'?Math.abs(listener.x-p.x)<p.width*.5+.10&&Math.abs(listener.z-p.z)<.60:
+   Math.abs(listener.z-p.z)<p.width*.5+.10&&Math.abs(listener.x-p.x)<.60));
+ if(!door)return path;
+ const otherRoom=door.rooms.find(room=>room!==to);
+ const other=transmissionFor(source,from,otherRoom,listener,opened,materials);
+ const distance=door.axis==='z'?Math.abs(listener.z-door.z):Math.abs(listener.x-door.x);
+ const t=1-clamp(distance/.60,0,1),mix=.5*t*t*(3-2*t);
+ return Object.fromEntries(Object.keys(path).map(key=>[key,lerp(path[key],other[key],mix)]));
+}
+export function acoustics(item,listener,{opened,wallMaterials,rain,time,weather,snowCover=0}){
+ const sameRoom=item.room===listener.room;
  const position=item.motionPosition??item;
+ const path=soundPath(position,item.room,listener,opened,wallMaterials);
  const dx=position.x-listener.x,dz=position.z-listener.z;
  const planarDistance=Math.hypot(dx,dz);
- const distance=Math.hypot(planarDistance,((item.y??0)-((listener.y??0)+.82))*.55);
+ const distance=Math.hypot(planarDistance,((item.y??0)-((listener.y??0)+(listener.earHeight??.82)))*.55)+path.routeExtra;
  const distanceFalloff=1/(1+.16*distance+.115*distance**2);
  const distanceCutoff=16000/(1+.09*distance+.035*distance**2);
  const angle=item.angle??0;
  const facing=planarDistance>.01?(-dx*Math.sin(angle)-dz*Math.cos(angle))/planarDistance:1;
  const offAxis=(directionality[item.kind]??0)*(1-facing)/2;
- const cutoff=Math.min(barrierCutoff,distanceCutoff)*(1-offAxis*.6);
- const screenX=.835*dx-.55*dz;
- const pan=clamp(screenX/(1.25+planarDistance*.58)*.9,-.83,.83)*(sameRoom?1:.75);
- let environment=1;
+ const outdoors=item.room==='yard'||listener.room==='yard';
+ const muffling=outdoors?snowCover*(.15+.48*clamp(planarDistance/8,0,1)):0;
+ const cutoff=Math.min(path.cutoff,distanceCutoff)*(1-offAxis*.6)*(1-muffling);
+ const earX=path.x-listener.x,earZ=path.z-listener.z;
+ const screenX=.835*earX-.55*earZ;
+ const pan=clamp(screenX/(1.25+Math.hypot(earX,earZ)*.58)*.9,-.83,.83);
+ let environment=item.presence??1;
  if(item.kind==='rain')environment=rain?1:0;
  if(item.kind==='windowRain')environment=rain?(!item.glassWall&&opened?.15:1):0;
  if(item.kind==='thunder')environment=weather==='storm'?1:0;
- if(item.kind==='person'&&weather==='snow')environment=.66;
+ if(item.room==='yard')environment*=1-muffling*.73;
  if(item.kind==='bird'&&weather==='storm')environment=.32;
  if(item.kind==='air')environment={night:.32,dusk:.68,morning:1,day:.80}[time]*(rain?.44:1)*(weather==='windy'?2.9:1);
- const level=item.muted?0:item.volume*transmission*environment*(1-offAxis*.55);
+ const level=item.muted?0:item.volume*path.transmission*environment*(1-offAxis*.55);
  const direct=level*distanceFalloff;
  const room=roomAcoustics[listener.room];
- const indirect=level*room.level*(sameRoom?1:.44)*(.10+.29*distance/(distance+2))/(1+.11*distance);
+ const indirect=level*room.level*(listener.room==='yard'?1-.86*snowCover:1)*(sameRoom?1:.44)*(.10+.29*distance/(distance+2))/(1+.11*distance);
  return {gain:direct,cutoff,pan,indirect};
 }
 

@@ -1,12 +1,12 @@
-import {bulletinSegments} from './bulletin.js';
+import {programForWeather,tvPrograms} from './program.js';
 import {acoustics,roomAcoustics,roomImpulse} from './acoustics.js';
-import {recordings,oneShots,rainTextures,synthesize} from './sounds.js';
+import {recordings,oneShots,rainTextures,synthesize,walkingStep} from './sounds.js';
 import {activityProfiles} from './activity.js';
 import {catalog} from './layout.js';
 const respondsToRain=kind=>kind==='rain'||kind==='windowRain';
 const playsByEvent=kind=>oneShots.has(kind)||Boolean(activityProfiles[kind]);
 export class SoundHouse{
- constructor(changed){this.changed=changed;this.tracks=new Map();this.defaults=new Map();this.recordedBuffers=new Map();this.running=false;this.weather='rain';this.revisions=new Map();}
+ constructor(changed){this.changed=changed;this.tracks=new Map();this.defaults=new Map();this.recordedBuffers=new Map();this.readyPrograms=new Map();this.running=false;this.weather='rain';this.revisions=new Map();}
  init(items){
   const Audio=window.AudioContext||window.webkitAudioContext;
   if(!Audio)throw Error('当前浏览器无法使用网页音频。');
@@ -60,6 +60,9 @@ export class SoundHouse{
   if(!playsByEvent(item.kind))this.loop(track);
   const recording=recordings[item.kind];
   if(recording){
+   if(item.kind==='tv')for(const p of Object.values(tvPrograms)){
+    this.recording(p.path).then(buffer=>this.readyPrograms.set(p.path,buffer)).catch(()=>{});
+   }
    const revision=this.revisions.get(item.id)||0;
    this.recording(recording).then(decoded=>{
     if(this.tracks.get(item.id)!==track||(this.revisions.get(item.id)||0)!==revision)return;
@@ -153,19 +156,25 @@ export class SoundHouse{
  }
  hit(id,strength=1,{duration,randomStart=false,delay=0,rateSpread=.06}={}){
   const track=this.tracks.get(id);if(!this.running||!track)return;
+  if(track.kind==='tv'&&!track.filename)return;
   const c=this.ctx,s=c.createBufferSource(),g=c.createGain();
   const rate=1+(Math.random()*2-1)*rateSpread;
   const startTime=c.currentTime+delay;
   let length=Math.min(track.end-track.start,duration?duration*rate:Infinity);
   let offset=track.start+(randomStart&&!track.customSegment?Math.random()*(track.end-track.start-length):0);
-  if(track.defaultRecording==='audio/tv-bulletin.mp3'&&!track.customSegment){
-   const choices=bulletinSegments.filter((_,index)=>index!==track.lastBulletin);
+  let buffer=track.buffer;
+  if(track.defaultRecording===tvPrograms.general.path&&!track.customSegment){
+   const preferred=programForWeather(this.sceneWeather,(track.episode??0));
+   const program=this.readyPrograms.has(preferred.path)?preferred:tvPrograms.general;
+   track.episode=(track.episode??0)+1;
+   buffer=this.readyPrograms.get(program.path)??track.buffer;
+   const choices=program.segments.filter((_,index)=>track.lastProgram!==program.path+'#'+index);
    const segment=choices[Math.floor(Math.random()*choices.length)];
-   track.lastBulletin=bulletinSegments.indexOf(segment);
-   offset=segment[0];length=Math.min(segment[1],track.end-offset);
+   track.lastProgram=program.path+'#'+program.segments.indexOf(segment);
+   offset=segment[0];length=Math.min(segment[1],buffer.duration-offset);
   }
   const endTime=startTime+length/rate;
-  s.buffer=track.buffer;s.playbackRate.value=rate;
+  s.buffer=buffer;s.playbackRate.value=rate;
   if(duration){
    const attack=Math.min(.11,length/rate*.14),release=Math.min(.19,length/rate*.16);
    g.gain.setValueAtTime(0,startTime);
@@ -177,7 +186,21 @@ export class SoundHouse{
   s.start(startTime,offset,length);
   s.onended=()=>{s.disconnect();g.disconnect();};
  }
+ footstep(surface,passer=false){
+  if(!this.running)return;
+  const ctx=this.ctx,t=passer?this.tracks.get('street-passer'):null;
+  if(passer&&!t)return;
+  const variant=Math.floor(Math.random()*4);
+  const key='step:'+surface+':'+variant;
+  if(!this.defaults.has(key))this.defaults.set(key,walkingStep(ctx,surface,variant));
+  const step=ctx.createBufferSource(),level=ctx.createGain();
+  step.buffer=this.defaults.get(key);
+  level.gain.value=(passer?.73:.25)*(surface==='snow'?.72:1);
+  step.connect(level).connect(t?.filter??this.master);
+  step.onended=()=>{step.disconnect();level.disconnect();};step.start();
+ }
  update(state){
+  this.sceneWeather=state.weather;
   this.setRainTexture(state.weather);
   if(!this.ctx)return;
   const now=this.ctx.currentTime;
