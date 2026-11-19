@@ -59,8 +59,8 @@ export function synthesize(ctx,kind){
  });
  if(kind==='bucket'||kind==='chime'){
   const bucket=kind==='bucket';
-  const partials=bucket?[[391,.23,7],[661,.23,12],[1061,.25,12],[1696,.15,17],[2653,.13,22]]:[[1057,.26,2.2],[1732,.13,3.9],[2351,.12,4.9],[3559,.08,7]];
-  return makeBuffer(ctx,bucket?.75:1.25,(t,n)=>Math.min(1,t*1800)*(partials.reduce((v,[f,a,d])=>v+a*osc(f,t)*Math.exp(-t*d),0)+n*.22*Math.exp(-t*75)));
+  const partials=bucket?[[391,.23,7],[661,.23,12],[1061,.25,12],[1696,.15,17],[2653,.13,22]]:[[963,.24,3.1],[1631,.104,5.7],[2227,.074,8.4],[3391,.033,12]];
+  return makeBuffer(ctx,bucket?.75:.97,(t,n)=>Math.min(1,t*1800)*(partials.reduce((v,[f,a,d])=>v+a*osc(f,t)*Math.exp(-t*d),0)+(bucket?.22:.085)*n*Math.exp(-t*75)));
  }
  return bedNoise(ctx,kind==='air'?14:6,kind);
 }

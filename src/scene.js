@@ -1,5 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import {layout,catalog,roomNames} from './layout.js';
+import {createChimeWind} from './wind.js';
 const world=new T.Scene();
 const camera=new T.OrthographicCamera();
 camera.position.set(10,11,15);
@@ -543,7 +544,8 @@ const skies={
  morning:{sky:0xffe5bf,key:3.25,ambient:2.25,ground:0x5c7382,position:[-6,8,5],warm:0},
 };
 const sky=new T.Color(),lightPosition=new T.Vector3();
-let rainAmount=1,wetness=1,clock=0,lastFrame=0,lastDrip=0,lastChime=-1,flashAt=-3;
+let rainAmount=1,wetness=1,clock=0,lastFrame=0,lastDrip=0,flashAt=-3;
+const chimeWind=createChimeWind();
 export const canvas=renderer.domElement;
 export function animate(getState,onHit,onChime){
  function frame(ms){
@@ -568,11 +570,9 @@ export function animate(getState,onHit,onChime){
   crowns.forEach((m,i)=>{m.rotation.z=Math.sin(clock*1.35+i*.52)*(.015+rainAmount*.038);});
   yardRain(clock,rainAmount);outsideRain(clock,rainAmount);
   for(const [o,side] of hinges)o.rotation.y=T.MathUtils.lerp(o.rotation.y,opened?-side*1.19:0,mix);
-  const chimePhase=Math.sin(clock*2.18)*.77+Math.sin(clock*3.3)*.24;
-  const chimePeriod=Math.floor((clock*2.18+Math.PI/2)/Math.PI);
-  if(chimePeriod!==lastChime){if(lastChime>=0)onChime(.63+Math.abs(chimePhase)*.30);lastChime=chimePeriod;}
+  const chimeSwing=chimeWind(clock,rain,onChime);
   for(const [id,g] of models){
-   if(g.userData.swing)g.userData.swing.rotation.set(chimePhase*(.11+rainAmount*.11),0,chimePhase*.13);
+   if(g.userData.swing)g.userData.swing.rotation.set(chimeSwing,0,chimeSwing*.65);
    if(g.userData.blades&&!state.items.get(id)?.muted)g.userData.blades.rotation.z+=dt*10;
    if(g.userData.steam)g.userData.steam.forEach((o,i)=>{
     const t=(clock*.72+i/7)%1;

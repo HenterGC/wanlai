@@ -23,7 +23,7 @@ export const layout={
  ].map(([id,name,x,z,length,axis,h,color])=>({id,name,x,z,length,axis,h,color})),
  starting:[
  ['tv','living',-2.65,.61,-3.89,.72],['pan','kitchen',1.38,1,-4.02,.82],
- ['chime','yard',-2.08,2.04,.59,.83],['rain','yard',-2.04,0,1.9,.78],['air','yard',-3,0,2.7,.24],
+ ['chime','yard',-2.08,2.04,.59,.42],['rain','yard',-2.04,0,1.9,.78],['air','yard',-3,0,2.7,.24],
  ].map(([kind,room,x,y,z,volume])=>({id:kind,kind,room,x,y,z,volume,angle:0,muted:false})),
  tables:[
  ['living',-2.85,-2.65,1.4,.66,.46],['living',-2.6,-3.95,2.4,.61,.61],

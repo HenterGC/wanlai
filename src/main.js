@@ -197,7 +197,7 @@ function place(event,point){
  if(point)candidate=point;else updatePreview(event,false);
  if(!candidate){note('这个位置无法放置。'+surfaceText[catalog[placing.kind].surface]+'。');return;}
  const old=items.get(placing.id);
- const entry=old??{id:'item-'+(++nextId),kind:placing.kind,muted:false,volume:.78,angle:0};
+ const entry=old??{id:'item-'+(++nextId),kind:placing.kind,muted:false,volume:placing.kind==='chime'?.42:.78,angle:0};
  Object.assign(entry,candidate);items.set(entry.id,entry);
  syncItem(entry);audio.add(entry);stopPlacement();updateSound();
  selectItem(entry.id);
