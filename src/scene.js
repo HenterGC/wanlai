@@ -2,6 +2,7 @@ import * as T from '../vendor/three.module.min.js';
 import {layout,catalog,roomNames} from './layout.js';
 import {createChimeWind} from './wind.js';
 import {weatherProfiles} from './weather.js';
+import {lightingAt} from './time.js';
 const world=new T.Scene();
 world.fog=new T.FogExp2(0x526775,0);
 const camera=new T.OrthographicCamera();
@@ -25,12 +26,42 @@ Object.assign(moon.shadow.camera,{left:-8,right:8,top:8,bottom:-8,near:.1,far:26
 moon.shadow.mapSize.set(2048,2048);
 moon.shadow.normalBias=.028;
 world.add(moon);
+function surfacePattern(kind){
+ const c=document.createElement('canvas');c.width=128;c.height=128;
+ const ctx=c.getContext('2d');ctx.fillStyle=kind==='wood'?'#e9d9c5':'#dfddd8';ctx.fillRect(0,0,128,128);
+ let seed=kind==='wood'?746:814;
+ const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+ if(kind==='wood'){
+  for(let j=0;j<53;j++){
+   const z=rand()*128,weight=rand(),sweep=rand()*2.1;
+   ctx.strokeStyle=weight>.6?'#fff7e746':'#7e573b35';ctx.lineWidth=weight*.8+.45;ctx.beginPath();
+   for(let x=0;x<=128;x+=4){
+    const y=z+Math.sin(x*.037+j)*sweep+Math.sin(x*.084+j*1.7)*.8;
+    if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+   }
+   ctx.stroke();
+  }
+  for(const [x,y] of [[29,47],[96,91]]){
+   ctx.strokeStyle='#79553b29';ctx.lineWidth=1;
+   for(let k=0;k<3;k++){ctx.beginPath();ctx.ellipse(x,y,6+k*5,2+k*.9,.13,0,Math.PI*2);ctx.stroke();}
+  }
+ }else{
+  for(let y=0;y<128;y+=4)for(let x=0;x<128;x+=4){
+   ctx.fillStyle=(x+y)%8?'#443b3314':'#ffffff38';ctx.fillRect(x,y,2,3);
+   ctx.fillStyle='#b7aa9a56';ctx.fillRect(x+2,y+1,2,1);
+  }
+ }
+ const out=new T.CanvasTexture(c);out.colorSpace=T.SRGBColorSpace;out.anisotropy=4;return out;
+}
+const woodPattern=surfacePattern('wood'),fabricPattern=surfacePattern('fabric');
+const texturedWood=new Set([0x815036,0xb98250,0xbe8c5a,0x9f6645,0x7a5942,0x886448]);
 const matCache=new Map();
 function material(color,metalness=0,roughness=.75){
  const key=[color,metalness,roughness].join(':');
- if(!matCache.has(key))matCache.set(key,new T.MeshStandardMaterial({color,metalness,roughness,flatShading:true}));
+ if(!matCache.has(key))matCache.set(key,new T.MeshStandardMaterial({color,metalness,roughness,flatShading:true,map:texturedWood.has(color)?woodPattern:null}));
  return matCache.get(key);
 }
+const cloth=color=>new T.MeshStandardMaterial({color,map:fabricPattern,roughness:.94,flatShading:true});
 function luminous(color,intensity=1){
  return new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:intensity,flatShading:true});
 }
@@ -74,22 +105,40 @@ function glazing(){
 }
 const glass=glazing();
 function groundTexture(){
- const image=document.createElement('canvas');image.width=image.height=512;
- const ctx=image.getContext('2d'),fade=ctx.createRadialGradient(238,258,46,248,258,360);
- fade.addColorStop(0,'#fff');fade.addColorStop(.38,'#e4e8eb');fade.addColorStop(1,'#8493a2');
- ctx.fillStyle=fade;ctx.fillRect(0,0,512,512);
- let grain=47;
- for(let i=0;i<4200;i++){
-  grain=(1664525*grain+1013904223)>>>0;
-  const x=grain%512;grain=(1664525*grain+1013904223)>>>0;
-  const z=(grain>>>10)%512;
-  ctx.fillStyle=i%3?'#263c4b0c':'#ffffff18';
-  ctx.fillRect(x,z,i%5===0?2:1,1);
+ const image=document.createElement('canvas');image.width=image.height=1024;
+ const ctx=image.getContext('2d');
+ const px=meters=>512+meters*1024/54;
+ const size=meters=>meters*1024/54;
+ const base=ctx.createRadialGradient(px(-1.6),px(2.4),size(2),px(0),px(0),size(36));
+ base.addColorStop(0,'#a8be89');base.addColorStop(.45,'#769770');base.addColorStop(1,'#395f58');
+ ctx.fillStyle=base;ctx.fillRect(0,0,1024,1024);
+ const meadow=[
+  [-7,1,6.2,6.7,.42,'#91ad7c'],[7,1,5.1,5.8,-.42,'#aab883'],
+  [-.8,11.7,11.1,3.7,-.15,'#739673'],[0,-10.7,16.2,3.9,.03,'#567a62'],
+  [9.2,4.9,5.2,5.2,.07,'#91ad79'],[-10,-4,5.5,4.2,.2,'#6b9074'],
+ ];
+ for(const [x,z,r,squash,rotation,color] of meadow){
+  ctx.save();ctx.translate(px(x),px(z));ctx.rotate(rotation);ctx.scale(1,squash/r);
+  const g=ctx.createRadialGradient(0,0,0,0,0,size(r));
+  g.addColorStop(0,color+'da');g.addColorStop(.53,color+'88');g.addColorStop(1,color+'00');
+  ctx.fillStyle=g;ctx.fillRect(-size(r),-size(r),2*size(r),2*size(r));ctx.restore();
  }
- const texture=new T.CanvasTexture(image);texture.colorSpace=T.SRGBColorSpace;
+ let grain=47;
+ const chance=()=>((grain=(Math.imul(1664525,grain)+1013904223)>>>0)/4294967296);
+ const grass=['#314e3326','#d4d38e31','#7a9f6834','#456e4f40','#bac9933a','#476f5847'];
+ for(let i=0;i<2700;i++){
+  const x=px(chance()*36-18),z=px(chance()*33-16),s=1+chance()**2*12;
+  ctx.fillStyle=grass[i%grass.length];ctx.beginPath();ctx.moveTo(x-s*.65,z);
+  ctx.lineTo(x+s*.1,z-s*.45);ctx.lineTo(x+s*.83,z+s*.04);ctx.lineTo(x+s*.40,z+s*.37);ctx.fill();
+ }
+ for(const side of [-1,1]){
+  ctx.strokeStyle='#a89b6a55';ctx.lineWidth=size(.27);
+  ctx.beginPath();ctx.moveTo(px(-15),px(side<0?6.43:10.85));ctx.lineTo(px(15),px(side<0?6.67:10.79));ctx.stroke();
+ }
+ const texture=new T.CanvasTexture(image);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
  return texture;
 }
-const groundMaterial=new T.MeshStandardMaterial({color:0x17283a,roughness:1,map:groundTexture()});
+const groundMaterial=new T.MeshStandardMaterial({color:0x5b7468,roughness:.96,map:groundTexture()});
 const openGround=layout.outdoorGround;
 const largeGround=box(world,openGround.x,openGround.y-.104,openGround.z,openGround.w,.208,openGround.d,groundMaterial,false);
 largeGround.receiveShadow=true;
@@ -99,13 +148,26 @@ for(const room of layout.rooms){
  const {id,x,z,w,d,color}=room;
  const floor=group(world,x,0,z);floor.userData={room:id,surface:'floor'};targets.push(floor);
  box(floor,0,-.22,0,w,.42,d,id==='yard'?0x283a41:0x364157);
- const gridX=id==='yard'?8:id==='living'?13:9, gridZ=id==='living'?6:8;
+ const gridX=id==='yard'?8:id==='living'?16:9, gridZ=id==='living'?4:8;
  for(let i=0;i<gridX;i++)for(let j=0;j<gridZ;j++){
   const tile=new T.Color(color).multiplyScalar(.81+random()*.27);
-  const m=new T.MeshStandardMaterial({color:tile,roughness:id==='yard'?.41:.78,metalness:id==='yard'?.09:0});
+  const m=new T.MeshStandardMaterial({color:tile,map:id==='living'?woodPattern:null,roughness:id==='yard'?.41:.78,metalness:id==='yard'?.09:0});
   if(id==='yard')yardTiles.push([m,tile.clone()]);
-  box(floor,(i+.5)*w/gridX-w/2,-.027,(j+.5)*d/gridZ-d/2,w/gridX-.016,.054,d/gridZ-.016,m,false).receiveShadow=true;
+  const x=(i+.5)*w/gridX-w/2;
+  const z1=id==='living'?Math.max(-d/2,-d/2+(j-(i%2)*.48)*d/gridZ):-d/2+j*d/gridZ;
+  const z2=id==='living'&&j===gridZ-1?d/2:-d/2+(j+1-(id==='living'?(i%2)*.48:0))*d/gridZ;
+  box(floor,x,-.027,(z1+z2)/2,w/gridX-.014,.054,z2-z1-.016,m,false).receiveShadow=true;
  }
+}
+const floorOutlines=new Map();
+for(const room of layout.rooms){
+ const {x,z,w,d}=room;
+ const geometry=new T.BufferGeometry().setFromPoints([
+  [x-w/2+.14,z-d/2+.14],[x+w/2-.14,z-d/2+.14],
+  [x+w/2-.14,z+d/2-.14],[x-w/2+.14,z+d/2-.14],
+ ].map(([x,z])=>new T.Vector3(x,.026,z)));
+ const material=new T.LineBasicMaterial({color:0x8ae8d7,transparent:true,opacity:0,depthWrite:false});
+ const line=new T.LineLoop(geometry,material);floorOutlines.set(room.id,line);world.add(line);
 }
 const wallTextures={};
 function wallTexture(kind){
@@ -194,12 +256,15 @@ function plant(p,x,y,z,s=1){
  }
 }
 function rug(x,z,w,d,color){
- box(world,x,.013,z,w,.031,d,color,false).receiveShadow=true;
+ box(world,x,.013,z,w,.031,d,cloth(color),false).receiveShadow=true;
  for(const side of [-1,1]){
   box(world,x+side*(w/2-.08),.031,z,.025,.005,d-.06,0xaaa389,false);
   box(world,x,.031,z+side*(d/2-.065),w-.16,.005,.023,0xaaa389,false);
  }
- for(let i=1;i<11;i++)box(world,x,.03,z-d/2+i*d/12,w-.22,.003,.014,color===teal?0x628980:0xad8a72,false);
+ for(let i=1;i<13;i++)box(world,x,.030,z-d/2+i*d/14,w-.22,.004,.011,color===teal?0x698c79:0xb18f78,false);
+ for(let i=0;i<17;i++)for(const side of [-1,1]){
+  box(world,x-w*.42+(i+.5)*w*.84/17,.019,z+side*(d/2+.035),.017,.011,.071+(i%3)*.008,0xb8a893,false);
+ }
 }
 function furniture(){
  rug(-2.64,-1.99,2.93,2.35,0x8a6f63);
@@ -219,15 +284,37 @@ function furniture(){
   }else for(const x of [-1,1])for(const z of [-1,1])box(g,x*(t.w/2-.08),height/2,z*(t.d/2-.08),.064,height,.064,oak);
  }
  const sofa=group(world,-2.77,0,-1.47);
- box(sofa,0,.22,0,2.32,.39,.84,0x8b6654);
- box(sofa,0,.61,.36,2.36,.57,.23,0xc59b82).rotation.x=.09;
- for(const x of [-.71,0,.71])box(sofa,x,.47,-.045,.68,.16,.64,0xd1aa8d);
- for(const x of [-1.12,1.12])box(sofa,x,.53,-.02,.19,.40,.9,0xb68973);
+ box(sofa,0,.22,0,2.32,.39,.84,cloth(0x9f7763));
+ for(const x of [-.92,.92])for(const z of [-.27,.27])box(sofa,x,.088,z,.102,.173,.101,oak);
+ box(sofa,0,.61,.36,2.36,.57,.23,cloth(0xccab8d)).rotation.x=.09;
+ for(const x of [-.71,0,.71])box(sofa,x,.47,-.045,.68,.16,.64,cloth(0xd6b79b));
+ for(const x of [-1.12,1.12])box(sofa,x,.53,-.02,.19,.40,.9,cloth(0xbc947e));
+ for(const x of [-.71,0,.71]){
+  box(sofa,x,.54,-.365,.63,.018,.026,0x947364,false);
+  box(sofa,x,.84,.481,.65,.015,.017,0xb88e73,false);
+ }
+ const throwBlanket=box(sofa,-.98,.838,.037,.34,.033,.52,cloth(0x758b7f));
+ throwBlanket.rotation.z=-.085;
+ box(sofa,-1.137,.64,.035,.027,.41,.477,cloth(0x819a89));
  for(const x of [-.69,.45]){const c=gem(sofa,x,.67,.25,.25,x<0?0xbd895c:0x8e9a83,1);c.scale.set(1,.88,.45);c.rotation.z=x*.6;}
+ const curtains=group(world,-4.935,0,-2.86);
+ box(curtains,.041,2.14,0,.103,.064,1.66,brass);
+ for(const side of [-1,1]){
+  for(let j=0;j<5;j++){
+   const tone=j%2?0xb3a298:0xd2bdb1;
+   const fold=box(curtains,.077+(j%2)*.023,1.27,side*(.49+j*.105),.052,1.68,.114,cloth(tone));
+   fold.rotation.x=(j-2)*.012;
+  }
+  box(curtains,.105,1.13,side*.69,.075,.057,.50,brass);
+ }
+ const book=box(world,-2.97,.482,-2.68,.32,.045,.21,0x496879);book.rotation.y=.22;
+ box(world,-2.97,.508,-2.68,.29,.009,.19,0xd7c3a2).rotation.y=.22;
+ cylinder(world,-2.46,.491,-2.58,.075,.074,.075,0x9c9b82,9);
+ const handle=mesh(world,new T.TorusGeometry(.043,.009,5,12),0xaab0a2,-2.371,.504,-2.58);handle.rotation.y=.15;
  const lamp=group(world,-4.27,0,-3.79);lamp.userData={light:'living'};targets.push(lamp);
  for(let i=0;i<3;i++){const a=i*2.1;beam(lamp,[Math.sin(a)*.29,0,Math.cos(a)*.29],[0,1.44,0],.035,oak);}
  cylinder(lamp,0,1.52,0,.21,.34,.39,fixture(0xffae64,.56,'living'),10);
- glow(lamp,0,1.23,.12,0xff963e,8.4,2.9,.25,'living');
+ glow(lamp,0,1.23,.12,0xffa34f,11.2,3.15,.25,'living');
  plant(world,-3.58,.62,-3.9,.67);
  plant(world,-.52,.03,3.56,1.03);
  const shelves=group(world,-.76,0,-4.42);
@@ -240,23 +327,57 @@ function furniture(){
   }
  }
  const bed=group(world,2.53,0,2.41);bed.rotation.y=-Math.PI*.39;
- box(bed,0,.18,0,1.53,.29,2.29,oak);box(bed,0,.38,0,1.51,.23,2.2,linen);
+ box(bed,0,.18,0,1.53,.29,2.29,oak);box(bed,0,.38,0,1.51,.23,2.2,cloth(linen));
  box(bed,0,.48,-1.13,1.58,.89,.12,honey);
- box(bed,0,.55,.27,1.56,.18,1.43,0x788e81);
- for(const [width,x] of [[.34,-.52],[.37,-.12],[.50,.38]])box(bed,x,.643,.31,width,.008,1.29,0x809687);
+ box(bed,0,.55,.27,1.56,.18,1.43,cloth(0x6c897a));
+ for(const [i,x] of [-.78,.78].entries()){
+  const hanging=box(bed,x,.46,.28,.075,.24,1.34,cloth(i===0?0x799585:0x718878));
+  hanging.rotation.z=i===0?.12:-.082;
+ }
+ for(let i=0;i<5;i++)box(bed,-.52+i*.26,.651,.29,.012,.006,1.28,0x8ba290,false);
+ for(const [width,x] of [[.34,-.52],[.37,-.12],[.50,.38]])box(bed,x,.643,.31,width,.008,1.29,cloth(0x81998a));
  for(let i=0;i<4;i++)box(bed,0,.653,.48+i*.10,1.50,.008,.016,0x9aab99);
  box(bed,0,.40,.93,1.58,.37,.11,0x65796d);
  box(bed,0,.652,-.32,1.57,.038,.22,0xadb09a);
  for(const x of [-.37,.37]){
   const pillow=gem(bed,x,.57,-.74,.46,0xd9c8ac,1);pillow.scale.set(.82,.27,.62);
  }
+ const dresser=group(world,3.365,0,.49);
+ box(dresser,0,.305,0,1.04,.56,.49,0x815036);
+ box(dresser,0,.622,0,1.12,.061,.56,0xb98250);
+ for(const x of [-.435,.435])for(const z of [-.177,.177])box(dresser,x,.043,z,.061,.12,.062,oak);
+ for(const y of [.18,.34,.493]){
+  box(dresser,0,y,.25,.96,.141,.039,0x9f6645);
+  for(const x of [-.20,.20])box(dresser,x,y,.283,.100,.018,.031,brass);
+ }
+ plant(dresser,.29,.653,.055,.62);
+ const journal=box(dresser,-.28,.681,.07,.24,.036,.18,0x5b695e);journal.rotation.y=.23;
  const night=group(world,3.67,.51,3.64);night.userData={light:'bed'};targets.push(night);
  cylinder(night,0,.055,0,.13,.15,.07,oak);
  cylinder(night,0,.16,0,.13,.19,.18,fixture(0xffb974,1.25,'bed'),8);
- glow(night,-.13,.22,-.09,0xffa349,3.9,2.22,.25,'bed');
+ glow(night,-.13,.22,-.09,0xffa754,5.5,2.59,.25,'bed');
  const frame=group(world,1.42,1.31,.12);
  box(frame,0,0,0,.85,.61,.07,oak);box(frame,0,0,.043,.76,.52,.018,0xc3bb9b);
  const peak=gem(frame,-.03,-.04,.06,.32,0x697f75);peak.scale.set(1,.53,.055);
+ // Tile joints and counter accessories put the stove and sink in context.
+ for(let row=0;row<3;row++)for(let col=0;col<12;col++){
+  const tone=[0xad8571,0xa87f6b,0xba8f78,0xa9816c][(row*5+col)%4];
+  box(world,.32+col*.282,1.10+row*.18,-4.492+row*.002,.274,.172,.049,tone,false).receiveShadow=true;
+ }
+ const cupboard=group(world,2.91,0,-4.42);
+ box(cupboard,0,1.94,0,1.20,.59,.31,0x886448);
+ for(const x of [-.301,.301]){
+  box(cupboard,x,1.94,.167,.57,.52,.05,0x7a5942);
+  box(cupboard,x+.164,1.805,.201,.045,.136,.030,brass);
+ }
+ box(cupboard,0,1.647,.042,1.09,.016,.180,fixture(0xffb37d,.41,'kitchen'),false);
+ const utensilPot=group(world,2.12,1.02,-4.31);
+ cylinder(utensilPot,0,.11,0,.113,.085,.22,0x946b53,10);
+ beam(utensilPot,[-.045,.06,.019],[-.084,.343,.014],.016,oak);
+ beam(utensilPot,[.02,.06,-.012],[.067,.314,.040],.014,brass);
+ beam(utensilPot,[.004,.08,-.035],[.015,.372,-.075],.012,oak);
+ box(world,.43,1.04,-3.87,.32,.052,.40,0xb98250).rotation.y=.12;
+ box(world,.428,1.075,-3.87,.198,.024,.129,0x668368).rotation.y=.12;
  const fridge=group(world,4.04,0,-3.38);
  box(fridge,0,1.0,0,.77,1.98,.78,material(0x82919d,.29,.43));
  for(const [y,h] of [[.62,1.15],[1.62,.67]]){
@@ -267,8 +388,8 @@ function furniture(){
  box(world,1.42,2.28,-4.37,.54,.59,.25,0x77818c);
  cylinder(world,1.42,1.98,-4.17,.35,.59,.22,material(0x85848b,.28,.58),4).rotation.y=Math.PI/4;
  box(world,1.47,1.89,-4.16,.69,.018,.43,fixture(0xffb571,.95,'kitchen'));
- glow(world,1.5,1.49,-3.98,0xffa057,8.6,2.65,.28,'kitchen');
- glow(world,2.83,1.39,-4.03,0xffad72,3.8,1.95,.28,'kitchen');
+ glow(world,1.5,1.49,-3.98,0xffa86a,11.8,2.95,.28,'kitchen');
+ glow(world,2.83,1.39,-4.03,0xffb67e,5.1,2.27,.28,'kitchen');
  box(world,3.1,1.012,-4.08,.78,.023,.54,0x8f999e);
  box(world,3.1,1.029,-4.08,.67,.02,.42,ink);
  beam(world,[3.1,1.01,-4.37],[3.1,1.30,-4.37],.025,brass);
@@ -284,6 +405,9 @@ function furniture(){
  for(let i=0;i<5;i++)gem(world,2.75+Math.cos(i*1.3)*.123,.88,-1.35+Math.sin(i*1.3)*.12,.086,i===2?0xf0bd63:0xe29440,1);
 }
 furniture();
+glow(world,-2.82,1.37,-1.88,0xffaa68,2.95,2.57,.085,'living');
+glow(world,1.97,1.46,2.50,0xffb579,3.8,2.81,.095,'bed');
+glow(world,2.51,1.68,-1.44,0xffb477,2.63,2.38,.08,'kitchen');
 for(const [x,z,w,d] of [[-5.12,2.05,.37,4.48],[-3.25,4.10,3.85,.38],[2.03,4.24,5.19,.29],[4.60,2.18,.22,4.37]]){
  box(world,x,-.37,z,w,.16,d,0x41564a,false).receiveShadow=true;
  for(let i=0;i<Math.round((w+d)*6);i++){
@@ -324,6 +448,21 @@ box(world,-1.78,2.18,.54,1.55,.14,1.3,0x465c75);
 box(world,-1.78,2.25,1.15,1.62,.12,.09,0x698096);
 for(let x=-2.45;x<=-1.08;x+=.19)box(world,x,2.278,.51,.017,.024,1.23,0x7790a5);
 box(world,-1.18,2.17,1.16,.12,.06,.18,0x425764);
+function lawnTexture(){
+ const c=document.createElement('canvas');c.width=c.height=128;
+ const ctx=c.getContext('2d');
+ ctx.fillStyle='#c9c4ac';ctx.fillRect(0,0,128,128);
+ let seed=652;
+ for(let i=0;i<840;i++){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;const x=seed%128;
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;const z=(seed>>>7)%128;
+  ctx.fillStyle=['#f4ebbf54','#6d765441','#4a59402a','#bfc7a68f'][i%4];
+  ctx.fillRect(x,z,1+i%2,1+(i%3===0?2:0));
+ }
+ const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace;
+ return texture;
+}
+const lawnMap=lawnTexture();
 const steppingStone=material(0x647578,.06,.87);
 function paver(parent,x,y,z,w,d,i){
  const step=box(parent,x,y,z,w,.045,d,i%3===0?0x788583:steppingStone,false);
@@ -337,6 +476,64 @@ function gardenPlant(parent,x,y,z,size,flower=false){
   leaf.scale.set(.63,.72+(i%3)*.22,.70);
   if(flower&&i%2===0)gem(parent,leaf.position.x,y+size*.63,leaf.position.z,size*.16,i%3===0?0xb38b81:0xa7a379);
  }
+}
+function gardenBed(parent,x,z,wide,deep,floralColor){
+ const bed=group(parent,x,0,z);
+ const shell=cylinder(bed,0,.077,0,1,.96,.15,0x80918a,13);
+ shell.scale.set(wide*.5,1,deep*.5);
+ const soil=cylinder(bed,0,.162,0,1,1,.035,0x53473a,13);
+ soil.scale.set(wide*.445,1,deep*.448);
+ for(let i=0;i<5;i++){
+  const px=(i-2)*wide*.145,pz=Math.sin(i*1.7)*deep*.21,size=.16+(i%3)*.032;
+  gardenPlant(bed,px,.17,pz,size);
+  for(let j=0;j<3;j++){
+   const v=(j-1)*.043,tall=.34+(i%3)*.055+j*.031;
+   beam(bed,[px,.19,pz],[px+v,tall,pz-v],.012,0x657954);
+   const petals=gem(bed,px+v,tall,pz-v,.046,floralColor+(j%2)*0x090606,1);
+   petals.scale.set(1.1,.66,.91);
+   gem(bed,px+v,tall+.025,pz-v,.018,0xd5ae65);
+  }
+ }
+}
+function terracotta(parent,x,z,scale){
+ const planter=group(parent,x,.008,z);planter.scale.setScalar(scale);
+ cylinder(planter,0,.15,0,.185,.12,.279,0xa76546,9);
+ cylinder(planter,0,.288,0,.195,.183,.048,0xc18a60,9);
+ cylinder(planter,0,.306,0,.164,.164,.012,0x554638,9);
+ gardenPlant(planter,0,.29,0,.25,true);
+}
+function trellis(parent,x,z){
+ const g=group(parent,x,.008,z);
+ for(const q of [-.62,.62]){
+  box(g,0,.50,q,.069,1,.070,0x71604c);
+  box(g,0,1.01,q,.101,.066,.099,0x98785b);
+ }
+ for(const y of [.27,.56,.86,.95])box(g,0,y,0,.040,.040,1.22,0x987654);
+ for(let i=0;i<7;i++){
+  const z=-.56+i*.183;
+  box(g,0,.59,z,.030,.776,.035,0x99795a).rotation.x=(i%2?.18:-.17);
+  for(let j=0;j<4;j++){
+   if((i+j)%4===0)continue;
+   const y=.21+j*.21;
+   const leaf=gem(g,.027,y,z+Math.cos(i+j)*.087,.103,[0x64875b,0x426d55,0x82945b][(i+j)%3],1);
+   leaf.scale.set(.41,.72,1.2);leaf.rotation.x=i*1.31+j*.38;
+   if((i+2*j)%5===0)gem(g,.081,y+.035,z,.047,0xcfa084,1);
+  }
+ }
+}
+function loungeDeck(parent){
+ const g=group(parent,.02,.022,.55);
+ box(g,0,.014,0,1.41,.068,1.43,0x5f5146,false).receiveShadow=true;
+ for(let i=0;i<9;i++){
+  const slat=box(g,(i-4)*.146,.055,0,.139,.019,1.43,i%3===0?0x9a8067:0x7c6957,false);
+  slat.receiveShadow=true;
+ }
+ for(const z of [-.62,.62]){
+  box(g,-.59,.267,z,.080,.44,.09,0x74664f);
+  box(g,-.59,.49,z,.111,.051,.113,0x927e60);
+ }
+ box(g,-.59,.38,0,.066,.079,1.27,0x917c60);
+ box(g,-.59,.23,0,.055,.052,1.22,0x705f4d);
 }
 function lowTree(x,y,z,size,palette){
  const g=group(world,x,y,z);g.scale.setScalar(size);
@@ -363,23 +560,47 @@ for(const land of layout.outdoorAreas){
  const rows=Math.ceil(d/.47),cols=Math.ceil(w/.55);
  for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){
   const c=new T.Color(floorColor).multiplyScalar(.83+random()*.27);
-  const tile=new T.MeshStandardMaterial({color:c,roughness:.94});
+  const tile=new T.MeshStandardMaterial({color:c,map:lawnMap,roughness:.94});
   outsideTiles.push([tile,c]);
   box(root,(j+.5)/cols*w-w*.5,-.008,(i+.5)/rows*d-d*.5,w/cols-.017,.015,d/rows-.017,tile,false).receiveShadow=true;
  }
  if(id==='path'){
-  for(let i=0;i<5;i++)paver(root,.51-i*.12,.021,-1.15+i*.52,.91,.43,i);
+  for(let i=0;i<5;i++){
+   const px=.51-i*.12,pz=-1.15+i*.52;
+   paver(root,px,.021,pz,.97,.43,i);
+   for(let side of [-1,1])for(let j=0;j<3;j++){
+    const edge=gem(root,px+side*(.57+random()*.05),.010,pz+(j-1)*.156,.059+random()*.015,0x7b7c6b);
+    edge.scale.y=.39;
+   }
+  }
+  gardenBed(root,-1.38,-.70,1.10,.58,0xb88474);
+  terracotta(root,.98,.84,.74);
   for(const [px,pz,sz] of [[-1.73,-.82,.37],[-1.63,1.07,.42],[1.61,.78,.34],[1.69,-.57,.38]])gardenPlant(root,px,.01,pz,sz,true);
   lowLamp(x+.82,y,z+.8);
   box(world,-2.02,-.29,4.17,.86,.16,.25,0x626d69).receiveShadow=true;
   box(world,-2.02,-.15,4.01,.86,.12,.22,0x667773).receiveShadow=true;
  }else if(id==='garden'){
   for(let i=0;i<8;i++)paver(root,-.40+Math.sin(i*.7)*.23,.017,-2.36+i*.60,.59,.46,i);
-  for(let i=0;i<7;i++)gardenPlant(root,.64+Math.sin(i)*.12,.013,-2.05+i*.67,.30+i%2*.055,true);
+  gardenBed(root,.45,-1.60,.71,1.15,0xc78785);
+  gardenBed(root,.53,.71,.74,1.12,0xcca273);
+  trellis(root,.76,-.34);
+  terracotta(root,-.54,1.04,.71);
+  terracotta(root,.44,2.36,.93);
+  const bath=group(root,.23,.012,-.20);
+  cylinder(bath,0,.11,0,.079,.139,.22,0x888c80,10);
+  const bowl=cylinder(bath,0,.265,0,.23,.135,.11,0xa0a799,12);
+  bowl.scale.z=.83;
+  const water=cylinder(bath,0,.325,0,.191,.191,.009,material(0x7195a0,.29,.21),13);
+  water.scale.z=.83;
   lowLamp(x+.52,y,z+1.85);
  }else {
   for(let i=0;i<5;i++)paver(root,.12+Math.sin(i*.73)*.16,.018,-1.56+i*.69,.67,.5,i);
-  for(let i=0;i<6;i++)gardenPlant(root,-.75,.012,-1.78+i*.66,.46,false);
+  for(let i=0;i<6;i++)gardenPlant(root,-.75,.012,-1.78+i*.66,.37+(i%3)*.07,false);
+  loungeDeck(root);
+  terracotta(root,-.47,1.49,.90);
+  const stump=group(root,.33,.012,.89);
+  cylinder(stump,0,.146,0,.157,.193,.29,0x6d5746,9);
+  cylinder(stump,0,.3,0,.181,.195,.033,honey,10);
   lowLamp(x+.22,y,z+1.74);
  }
 }
@@ -394,6 +615,109 @@ for(let i=0;i<17;i++){
 for(const [x,z,size] of [[-6.5,5.30,.49],[-5.07,5.31,.48],[-.61,6.61,.44],[4.09,5.14,.55],[6.91,3.1,.49],[6.69,4.89,.61]]){
  gardenPlant(world,x,-.455,z,size,true);
 }
+// The street and neighboring roofs establish context without obstructing the cutaway.
+const streetColor=new T.Color(0x344153);
+const asphalt=new T.MeshStandardMaterial({color:streetColor,roughness:.94});
+const kerb=material(0x66727b,0,.88),streetReflections=[];
+const streetGlowMap=puddleTexture();
+const streetY=openGround.y;
+box(world,0,streetY+.007,8.65,24,.022,2.9,asphalt,false).receiveShadow=true;
+for(const edge of [7.19,10.11]){
+ box(world,0,streetY+.026,edge,24,.052,.109,kerb,false).receiveShadow=true;
+ for(let i=-15;i<=15;i++){
+  const shade=i%3===0?0x6c7a7c:0x5a686f;
+  box(world,i*.78,streetY+.017,edge+(edge<8?-.34:.34),.757,.039,.64,shade,false).receiveShadow=true;
+ }
+}
+for(let i=-11;i<=11;i++)box(world,i*1.06,streetY+.02,8.68,.51,.004,.025,0x8d9382,false);
+for(const x of [-6.1,3.4,8.8]){
+ const lamp=group(world,x,streetY,6.99);lamp.userData={light:'yard'};targets.push(lamp);
+ const post=cylinder(lamp,0,.86,0,.03,.047,1.72,0x43525c,8);post.castShadow=false;
+ box(lamp,0,1.73,.14,.085,.084,.34,0x556871,false);
+ box(lamp,0,1.68,.275,.060,.023,.091,fixture(0xffc78a,.78,'yard'),false);
+ // A small pool of baked light keeps the distant fixtures inexpensive.
+ const lightMat=new T.MeshBasicMaterial({color:0xffb174,map:streetGlowMap,transparent:true,opacity:.17,depthWrite:false});
+ const lightDisc=mesh(world,new T.CircleGeometry(.54,24),lightMat,x,streetY+.030,7.27,false);
+ lightDisc.rotation.x=-Math.PI/2;lightDisc.scale.set(1.6,.74,1);
+ fixtureMaterials.push({lighting:lightMat,intensity:.31,zone:'yard',property:'opacity'});
+ const reflector=new T.MeshBasicMaterial({color:0xffbc7f,map:streetGlowMap,transparent:true,opacity:0,depthWrite:false});
+ const trail=mesh(world,new T.PlaneGeometry(.61,1.76),reflector,x-.095,streetY+.024,8.13,false);
+ trail.rotation.x=-Math.PI/2;trail.rotation.z=.16;streetReflections.push({material:reflector,lamp:true});
+}
+for(const [x,z] of [[-8.0,6.7],[-6.7,6.65],[.6,6.77],[2.4,6.66],[5.22,6.68],[7.2,6.75]]){
+ gardenPlant(world,x,streetY,z,.31,true);
+}
+for(const [x,z,w,d] of [[-8.5,8.2,.82,.30],[-4.8,9.45,1.18,.34],[-1.14,8.35,1.2,.29],[1.5,7.91,.94,.25],[5.44,9.1,.92,.41],[8.6,8.96,.67,.25]]){
+ const material=new T.MeshBasicMaterial({color:0x7898b4,map:streetGlowMap,transparent:true,opacity:0,depthWrite:false});
+ const puddle=mesh(world,new T.PlaneGeometry(w,d),material,x,streetY+.025,z,false);
+ puddle.rotation.x=-Math.PI/2;puddle.rotation.z=.14;
+ streetReflections.push({material,lamp:false});
+}
+function distantHouse(x,z,w,d,h,roofColor,wallColor){
+ const base=group(world,x,-.44,z);
+ const half=w/2,rise=.72;
+ box(base,0,h*.5,0,w,h,d,wallColor,false);
+ const geometry=new T.BufferGeometry();
+ const vertices=[
+  -half-.14,h,-d/2-.14, half+.14,h,-d/2-.14, 0,h+rise,-d/2-.14,
+  -half-.14,h,d/2+.14, half+.14,h,d/2+.14, 0,h+rise,d/2+.14,
+ ];
+ geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+ geometry.setIndex([0,2,1,3,4,5,0,3,5,0,5,2,2,5,4,2,4,1]);
+ geometry.computeVertexNormals();
+ const roof=new T.MeshStandardMaterial({color:roofColor,roughness:.88,flatShading:true,side:T.DoubleSide});
+ mesh(base,geometry,roof,0,0,0,false);
+ box(base,w*.24,h+.34,-d*.18,.24,.70,.28,0x50545d,false);
+ box(base,w*.24,h+.699,-d*.18,.29,.056,.32,0x665b56,false);
+ box(base,0,h-.055,d*.5+.087,w+.23,.125,.12,0x606676,false);
+ box(base,0,.071,d*.5+.041,w-.09,.128,.105,0x636d70,false);
+ for(const x of [-w*.45,w*.45])box(base,x,h*.49,d/2+.032,.061,h*.91,.059,0x6a6765,false);
+ box(base,-w*.21,.42,d/2+.016,.34,.84,.039,0x424d58,false);
+ for(const [dx,y] of [[w*.24,.66],[-w*.26,h*.72],[w*.25,h*.72]]){
+  box(base,dx,y,d/2+.023,.42,.36,.044,0x354955,false);
+  box(base,dx,y,d/2+.050,.30,.245,.011,luminous(0xad8054,.30),false);
+  box(base,dx,y,d/2+.061,.019,.245,.012,0x7e7468,false);
+  box(base,dx,y+.014,d/2+.063,.30,.019,.011,0x80776c,false);
+  box(base,dx,y-.166,d/2+.067,.43,.042,.11,0x82786b,false);
+ }
+}
+distantHouse(-6.63,-7.85,2.45,1.95,1.95,0x3e4c62,0x6f737a);
+distantHouse(-2.08,-9.22,2.60,1.81,1.71,0x5c4d5a,0x777476);
+distantHouse(3.78,-8.48,2.80,2.15,1.90,0x424f62,0x727c78);
+distantHouse(7.41,-5.81,2.55,2.01,1.67,0x655967,0x807c79);
+for(let i=0;i<29;i++){
+ const x=-12+i*.86,z=-11.4+Math.sin(i*.91)*1.5,h=1.2+random()*1.7;
+ const dark=[0x2c4649,0x344e50,0x405653][i%3];
+ cylinder(world,x,openGround.y+h*.48,z,.045,.073,h*.95,0x465048,6).castShadow=false;
+ const crown=cylinder(world,x,openGround.y+h*.86,z,0,.39+random()*.34,h, dark,6);
+ crown.castShadow=false;
+ cylinder(world,x,openGround.y+h*1.02,z,0,.32+random()*.24,h*.76,dark,6).castShadow=false;
+}
+function scatterGrass(){
+ const positions=[];
+ const rand=()=>((grassSeed=(Math.imul(1664525,grassSeed)+1013904223)>>>0)/4294967296);
+ let grassSeed=2183;
+ for(let i=0;i<510;i++){
+  const x=-11.2+rand()*22.4,z=-12.4+rand()*25;
+  if(z>6.49&&z<10.74||!isOpenSpace(x,z,.12))continue;
+  positions.push({x,z,scale:.11+rand()*.24,angle:rand()*Math.PI*2});
+ }
+ const geo=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute([
+  -.20,0,0, -.18,.78,.06, -.035,0,0,
+  -.05,0,.03,.09,1.04,-.11,.088,0,.03,
+  .087,0,.10,.31,.66,.23,.20,0,.10,
+ ],3));
+ geo.computeVertexNormals();
+ const material=new T.MeshStandardMaterial({color:0xffffff,roughness:1,side:T.DoubleSide});
+ const batch=new T.InstancedMesh(geo,material,positions.length);
+ const o=new T.Object3D(),colors=[0x476e4c,0x6e9656,0x849b5b,0x3f6754,0x5b834e];
+ positions.forEach(({x,z,scale,angle},i)=>{
+  o.position.set(x,openGround.y+.006,z);o.scale.setScalar(scale);o.rotation.y=angle;
+  o.updateMatrix();batch.setMatrixAt(i,o.matrix);batch.setColorAt(i,new T.Color(colors[i%colors.length]));
+ });
+ world.add(batch);
+}
+scatterGrass();
 const dripMark=mesh(world,new T.RingGeometry(.25,.278,34),new T.MeshBasicMaterial({color:0x80d5d6,transparent:true,opacity:.62,side:T.DoubleSide}),layout.drip.x,.016,layout.drip.z,false);dripMark.rotation.x=-Math.PI/2;
 const spot=group(world);
 const spotMat=luminous(0x72efdb,.6);
@@ -753,7 +1077,7 @@ const snowCover=puddleSites.map(([x,z,w,d])=>{
 function resize(){
  const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;
  const aspect=w/h;
- const viewHeight=Math.max(11.45,16.1/aspect);
+ const viewHeight=Math.max(12.1,17.0/aspect);
  camera.left=-viewHeight*aspect/2;camera.right=-camera.left;
  camera.top=viewHeight/2;camera.bottom=-camera.top;camera.near=.1;camera.far=60;
  camera.updateProjectionMatrix();renderer.setSize(w,h);
@@ -838,11 +1162,17 @@ function positionBadge(el,x,y,z){
  el.style.top=((.5-scratch.y/2)*100)+'%';
 }
 const skies={
- night:{sky:0x87adff,key:1.15,ambient:1.20,ground:0x192b46,position:[4,8,2],warm:1},
- dusk:{sky:0xffb685,key:2.66,ambient:1.59,ground:0x4f4660,position:[-7,4,-5],warm:.68},
- morning:{sky:0xffe5bf,key:3.25,ambient:2.25,ground:0x5c7382,position:[-6,8,5],warm:0},
+ day:{sky:0xffedd3,key:3.83,ambient:2.29,ground:0xd9ddc5,position:[1,10,1],warm:0},
+ night:{sky:0x91b5ef,key:1.15,ambient:1.20,ground:0x759082,position:[4,8,2],warm:1},
+ dusk:{sky:0xffb685,key:2.66,ambient:1.59,ground:0xac9d96,position:[-7,4,-5],warm:.68},
+ morning:{sky:0xffe5bf,key:3.25,ambient:2.25,ground:0xc4cebf,position:[-6,8,5],warm:0},
 };
-const sky=new T.Color(),lightTint=new T.Color(),lightPosition=new T.Vector3();
+const sky=new T.Color(),lightTint=new T.Color(),groundTint=new T.Color();
+for(const profile of Object.values(skies)){
+ profile.sky=new T.Color(profile.sky);profile.ground=new T.Color(profile.ground);
+ profile.position=new T.Vector3(...profile.position);
+}
+const lightPosition=new T.Vector3();
 let rainAmount=.84,wetness=1,snowAmount=0,snowDepth=0,clock=0,lastFrame=0,lastDrip=0,flashAt=-3;
 const chimeWind=createChimeWind();
 export const canvas=renderer.domElement;
@@ -856,6 +1186,13 @@ export function animate(getState,onHit,onChime,onActivity,onMove){
   const state=getState(),{listener,opened,time,rain,weather,lights,selected,bucket,placing}=state;
   const profile=weatherProfiles[weather];
   const mix=1-Math.exp(-dt*6);
+  const zoom=state.closeView?1.23:1;
+  if(Math.abs(camera.zoom-zoom)>.001){
+   camera.zoom=T.MathUtils.lerp(camera.zoom,zoom,mix*.78);camera.updateProjectionMatrix();
+  }
+  for(const [room,line] of floorOutlines){
+   line.material.opacity=T.MathUtils.lerp(line.material.opacity,listener.room===room&&!listener.placeName? .40:0,mix);
+  }
   rainAmount=T.MathUtils.lerp(rainAmount,profile.rain,mix);
   snowAmount=T.MathUtils.lerp(snowAmount,profile.snow,mix*.49);
   snowDepth=T.MathUtils.lerp(snowDepth,profile.snow,1-Math.exp(-dt*.64));
@@ -864,9 +1201,13 @@ export function animate(getState,onHit,onChime,onActivity,onMove){
   snowfall(clock,snowAmount,profile.wind);
   snowCover.forEach(patch=>{patch.visible=snowDepth>.014;patch.material.opacity=.50*snowDepth;});
   wetness=T.MathUtils.lerp(wetness,Number(rain),1-Math.exp(-dt*1.44));
-  const light=skies[time];
-  moon.color.lerp(sky.set(light.sky).multiply(lightTint.set(profile.tint)),mix*.37);
-  moon.position.lerp(lightPosition.set(...light.position),mix*.27);
+  const period=lightingAt(state.minute);
+  const a=skies[period.a],b=skies[period.b],progress=period.mix;
+  const strength=T.MathUtils.lerp(a.key,b.key,progress);
+  const warmth=T.MathUtils.lerp(a.warm,b.warm,progress);
+  const lightFill=T.MathUtils.lerp(a.ambient,b.ambient,progress);
+  moon.color.lerp(sky.copy(a.sky).lerp(b.sky,progress).multiply(lightTint.set(profile.tint)),mix*.37);
+  moon.position.lerp(lightPosition.copy(a.position).lerp(b.position,progress),mix*.27);
   if(weather==='storm'&&!state.audioPlaying){
    if(nextPreviewFlash===null)nextPreviewFlash=clock+2+Math.random()*3.2;
    if(clock>=nextPreviewFlash){previewFlashAt=clock;nextPreviewFlash=clock+11+Math.random()*13;}
@@ -874,17 +1215,20 @@ export function animate(getState,onHit,onChime,onActivity,onMove){
   const visibleFlash=state.audioPlaying?state.lightning:previewFlashAt;
   const flashAge=weather==='storm'?clock-(visibleFlash??-10):10;
   const lightning=flashAge<.42?(.76*Math.exp(-flashAge*22)+.53*Math.exp(-Math.abs(flashAge-.17)*39))*2.7:0;
-  moon.intensity=T.MathUtils.lerp(moon.intensity,light.key*profile.shade,mix*.38)+lightning*mix*.7;
-  ambient.intensity=T.MathUtils.lerp(ambient.intensity,light.ambient,mix*.38);
-  groundMaterial.color.lerp(sky.set(light.ground).multiplyScalar(1-Math.min(1,rainAmount)*.24),mix*.35);
+  moon.intensity=T.MathUtils.lerp(moon.intensity,strength*profile.shade,mix*.38)+lightning*mix*.7;
+  ambient.intensity=T.MathUtils.lerp(ambient.intensity,lightFill,mix*.38);
+  groundMaterial.color.lerp(groundTint.copy(a.ground).lerp(b.ground,progress).lerp(frost,snowDepth*.28).multiplyScalar(1-Math.min(1,rainAmount)*.24),mix*.35);
   for(const [l,power,dayFactor,zone] of warm){
    const key=typeof zone==='function'?zone():zone;
    const on=key?Number(lights[key]):1;
-   l.intensity=T.MathUtils.lerp(l.intensity,power*on*T.MathUtils.lerp(dayFactor,1,light.warm),mix);
+   l.intensity=T.MathUtils.lerp(l.intensity,power*on*T.MathUtils.lerp(dayFactor,1,warmth),mix);
   }
-  for(const {lighting,intensity,zone} of fixtureMaterials){
-   lighting.emissiveIntensity=T.MathUtils.lerp(lighting.emissiveIntensity,lights[zone]?intensity*(.34+.66*light.warm):.009,mix);
+  for(const {lighting,intensity,zone,property='emissiveIntensity'} of fixtureMaterials){
+   lighting[property]=T.MathUtils.lerp(lighting[property],lights[zone]?intensity*(.16+.84*warmth):.002,mix);
   }
+  asphalt.roughness=.94-wetness*.39;
+  asphalt.color.copy(streetColor).multiplyScalar(1-wetness*.15).lerp(frost,snowDepth*.25);
+  for(const {material,lamp} of streetReflections)material.opacity=wetness*(lamp?(lights.yard?(.08+.25*warmth):.018):.23);
   for(const [m,base] of yardTiles){
    m.roughness=.85-.44*wetness;m.metalness=.09*wetness;
    m.color.copy(base).multiplyScalar(1-.22*wetness);
@@ -892,7 +1236,7 @@ export function animate(getState,onHit,onChime,onActivity,onMove){
   for(const [tile,base] of outsideTiles){
    tile.roughness=.92-wetness*.24;tile.color.copy(base).multiplyScalar(1-wetness*.11).lerp(frost,snowDepth*.42);
   }
-  puddles.forEach((m,i)=>{m.opacity=wetness*((i===0||i===4||i===5)?.58*T.MathUtils.lerp(.24,1,light.warm):.35);});
+  puddles.forEach((m,i)=>{m.opacity=wetness*((i===0||i===4||i===5)?.58*T.MathUtils.lerp(.24,1,warmth):.35);});
   crowns.forEach((m,i)=>{m.rotation.z=Math.sin(clock*1.35+i*.52)*(.012+profile.wind*.051);});
   yardRain(clock,rainAmount);outsideRain(clock,rainAmount);
   for(const [o,side] of hinges)o.rotation.y=T.MathUtils.lerp(o.rotation.y,opened?-side*1.19:0,mix);

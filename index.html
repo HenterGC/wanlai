@@ -4,11 +4,11 @@
 <main>
 <section class="stage" aria-label="雨庭小屋场景">
 <div class="atmosphere">
-<div class="seg" aria-label="时间"><button data-time="morning">清晨</button><button data-time="dusk">黄昏</button><button data-time="night" aria-pressed="true">夜晚</button></div>
+<div class="seg" aria-label="时间"><button data-time="morning">清晨</button><button data-time="day">白天</button><button data-time="dusk">黄昏</button><button data-time="night" aria-pressed="true">夜晚</button></div>
 <label class="weather-select"><span>天气</span><select id="weather-select" aria-label="选择天气"></select></label>
 </div>
-<div id="scene"></div><div id="placement" hidden></div><div id="scene-notice" role="status" hidden></div>
-<div class="scene-foot"><span id="position">◉ 听音点 · 卧室</span><span id="weather">雨夜</span></div>
+<button id="framing" aria-pressed="false">看小屋</button><div id="scene"></div><div id="placement" hidden></div><div id="scene-notice" role="status" hidden></div>
+<div class="scene-foot"><span id="position">◉ 听音点 · 卧室</span><span class="clock-weather"><b id="clock-readout">22:30</b><span id="weather">雨夜</span></span></div>
 </section>
 <aside>
 <section class="listen"><div class="section-title">听音点 <button id="collapse" aria-expanded="true">收起面板</button></div>
@@ -17,6 +17,11 @@
 <p>支持外放，戴耳机可体验声音方向</p></section>
 <div id="controls">
 <section><div class="section-title">门窗</div><button id="window" class="wide" aria-pressed="false"><span>卧室外窗</span><b>关闭</b></button></section>
+<details id="clock-controls"><summary>时间</summary><div class="time-controls">
+<button id="flow" aria-pressed="false">开始时间流逝</button>
+<label>流逝速度 <select id="speed"></select></label>
+<label>设定时刻 <input id="clock-time" type="time" value="22:30"></label>
+</div></details>
 <details id="lights"><summary>灯光</summary><div id="light-buttons"></div></details>
 <section id="source-section"><div class="section-title">声源</div><div id="sources"></div></section>
 <details id="edit" hidden><summary id="edit-title">编辑物品</summary><div id="editor"></div></details>

@@ -47,7 +47,7 @@ export function acoustics(item,listener,{opened,wallMaterials,rain,time,weather}
  if(item.kind==='thunder')environment=weather==='storm'?1:0;
  if(item.kind==='person'&&weather==='snow')environment=.66;
  if(item.kind==='bird'&&weather==='storm')environment=.32;
- if(item.kind==='air')environment={night:.32,dusk:.68,morning:1}[time]*(rain?.44:1)*(weather==='windy'?2.9:1);
+ if(item.kind==='air')environment={night:.32,dusk:.68,morning:1,day:.80}[time]*(rain?.44:1)*(weather==='windy'?2.9:1);
  const level=item.muted?0:item.volume*transmission*environment*(1-offAxis*.55);
  const direct=level*distanceFalloff;
  const room=roomAcoustics[listener.room];

@@ -16,3 +16,7 @@
 @media(max-width:600px){#scene{top:5px}.weather-select{gap:4px;padding-left:6px}.weather-select select{min-width:70px}.weather-select span{font-size:12px}}
 #light-buttons{display:grid;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr));padding:0 9px 9px}#light-buttons>button:first-child{grid-column:1/-1}.outdoor-tag{color:#c5ddd2;border-color:#95bba671;opacity:.88}
 @media(max-width:410px){.outdoor-tag{font-size:10px;padding:3px 4px}.room-tag[data-room=bed]{translate:calc(-50% + 18px) calc(-50% + 1px)}}
+.scene-foot .clock-weather{display:flex;align-items:center;gap:8px}.scene-foot .clock-weather span{border:0;padding:0;background:none}.clock-weather b{font-variant-numeric:tabular-nums;color:#c1e3e3}.time-controls{display:grid;gap:7px;padding:0 9px 9px}.time-controls label{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center;font-size:14px}.time-controls input{background:#1a2b3d;color:inherit;border:1px solid #3a5063;border-radius:8px;padding:7px 8px;min-width:70px}.atmosphere .seg button{padding-inline:9px}
+@media(max-width:410px){.atmosphere .seg button{padding-inline:6px}.scene-foot .clock-weather{gap:5px}}
+#framing{position:absolute;z-index:2;right:24px;top:20px;background:#182a3ce8;border-color:#607788;min-height:38px}#framing[aria-pressed=true]{background:#23474d;color:#c4fbef;border-color:#71aaab}
+@media(max-width:820px){#framing{right:11px;top:54px;min-height:31px;padding:4px 8px;font-size:12px}}

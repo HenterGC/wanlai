@@ -3,6 +3,7 @@ import {catalog,connections,exteriorGlassWalls,itemCategories,layout,roomNames} 
 import {SoundHouse} from './audio.js';
 import {weatherProfiles} from './weather.js';
 import {createActivity,activityProfiles} from './activity.js';
+import {periods,presets,speeds,periodAt,formatTime,wrapMinutes} from './time.js';
 const $=(selector)=>document.querySelector(selector);
 const put=(tag,text)=>{const node=document.createElement(tag);if(text)node.textContent=text;return node;};
 const option=(value,name)=>new Option(name,value);
@@ -11,7 +12,7 @@ const press=(el,on)=>el.setAttribute('aria-pressed',String(on));
 const items=new Map(layout.starting.map(item=>[item.id,{...item}]));
 const state={
  items,wallMaterials:new Map(),listener:{room:'bed',x:.66,z:2.58},
- opened:false,lights:{bed:true,living:true,kitchen:true,yard:true},time:'night',weather:'rain',rain:true,audioPlaying:false,selected:null,placing:null,bucket:null,
+ opened:false,closeView:false,lights:{bed:true,living:true,kitchen:true,yard:true},time:'night',minute:presets.night,timeRunning:false,timeSpeed:120,weather:'rain',rain:true,audioPlaying:false,selected:null,placing:null,bucket:null,
 };
 let nextId=0,wall='bed-out',wallScope='all',candidate=null,noticeTimer;
 const note=(text='')=>{$('#status').textContent=text;};
@@ -25,7 +26,7 @@ const showPlay=(playing,event)=>{
 };
 const audio=new SoundHouse(showPlay);
 const materials={brick:['砖','厚重偏闷'],wood:['木','更通透'],glass:['玻璃','偏亮清脆']};
-const names={morning:'清晨',dusk:'黄昏',night:'夜晚'};
+
 const surfaceText={floorOrTable:'点击空地或桌面摆放',outdoor:'点击任一室外空地摆放',floor:'点击空地摆放',table:'点击任一桌面或台面摆放',hang:'点击屋檐、窗框或墙上的金色挂钩'};
 const sounds=['tv','pan','chime','rain','windowRain','air'];
 const roomSelect=$('#room'),wallSelect=$('#wall'),scopeSelect=$('#wall-scope'),weatherSelect=$('#weather-select');
@@ -120,7 +121,7 @@ $('#window').onclick=toggleWindow;
 function updateWeather(){
  const profile=weatherProfiles[state.weather];
  state.rain=Boolean(profile.rain);
- const caption=state.time==='night'&&state.weather==='rain'?'雨夜':names[state.time]+' · '+profile.name;
+ const caption=state.time==='night'&&state.weather==='rain'?'雨夜':periods[state.time]+' · '+profile.name;
  $('#weather').textContent=caption;$('.stage').dataset.time=state.time;
  for(const el of document.querySelectorAll('[data-time]:is(button)'))press(el,el.dataset.time===state.time);
  weatherSelect.value=state.weather;
@@ -128,7 +129,34 @@ function updateWeather(){
  renderSources();
  updateSound();
 }
-for(const el of document.querySelectorAll('button[data-time]'))el.onclick=()=>{state.time=el.dataset.time;updateWeather();};
+const clockReadout=$('#clock-readout'),clockInput=$('#clock-time'),speedSelect=$('#speed'),flowButton=$('#flow');
+let previousClockText='22:30';
+for(const speed of speeds)speedSelect.add(option(String(speed),speed+'×'));
+speedSelect.value=String(state.timeSpeed);
+speedSelect.onchange=()=>{state.timeSpeed=Number(speedSelect.value);};
+flowButton.onclick=()=>{
+ state.timeRunning=!state.timeRunning;
+ press(flowButton,state.timeRunning);
+ flowButton.textContent=state.timeRunning?'暂停时间流逝':'开始时间流逝';
+};
+function setClock(minute){
+ state.minute=wrapMinutes(minute);
+ const period=periodAt(state.minute);
+ if(period!==state.time){
+  state.time=period;updateWeather();
+ }
+ const text=formatTime(state.minute);
+ if(text!==previousClockText){
+  previousClockText=text;clockReadout.textContent=text;
+  if(document.activeElement!==clockInput)clockInput.value=text;
+ }
+}
+clockInput.onchange=()=>{
+ if(!clockInput.value)return;
+ const [hour,minute]=clockInput.value.split(':').map(Number);
+ setClock(hour*60+minute);
+};
+for(const el of document.querySelectorAll('button[data-time]'))el.onclick=()=>setClock(presets[el.dataset.time]);
 const edit=$('#edit');
 function selectItem(id){
  state.selected=id;edit.open=true;renderSources();renderEditor();note();
@@ -263,6 +291,12 @@ function place(event,point){
   noticeTimer=setTimeout(()=>{notice.hidden=true;},2400);
  }
 }
+const framing=$('#framing');
+framing.onclick=()=>{
+ state.closeView=!state.closeView;
+ press(framing,state.closeView);
+ framing.textContent=state.closeView?'看全景':'看小屋';
+};
 const lightButtons=$('#light-buttons');
 const allLights=button('',()=>{
  const on=Object.values(state.lights).some(value=>!value);
@@ -334,6 +368,7 @@ renderSources();updateWeather();renderEditor();
 animate(()=>state,id=>audio.hit(id,.88),strength=>{
  for(const item of items.values())if(item.kind==='chime')audio.hit(item.id,strength);
 },(dt,now)=>{
+ if(state.timeRunning)setClock(state.minute+dt*state.timeSpeed/60);
  if(!audio.running)return;
  activities(dt,state,(item,strength,options)=>{
   if(item.kind==='thunder')state.lightning=now;
