@@ -1,7 +1,11 @@
+import {bulletinSegments} from './bulletin.js';
 import {acoustics,roomAcoustics,roomImpulse} from './acoustics.js';
 import {recordings,oneShots,synthesize} from './sounds.js';
+import {activityProfiles} from './activity.js';
+import {catalog} from './layout.js';
+const playsByEvent=kind=>oneShots.has(kind)||Boolean(activityProfiles[kind]);
 export class SoundHouse{
- constructor(changed){this.changed=changed;this.tracks=new Map();this.defaults=new Map();this.running=false;this.revisions=new Map();}
+ constructor(changed){this.changed=changed;this.tracks=new Map();this.defaults=new Map();this.recordedBuffers=new Map();this.running=false;this.revisions=new Map();}
  init(items){
   const Audio=window.AudioContext||window.webkitAudioContext;
   if(!Audio)throw Error('当前浏览器无法使用网页音频。');
@@ -39,7 +43,7 @@ export class SoundHouse{
   }
  }
  add(item){
-  if(!this.ctx||item.kind==='plant'||this.tracks.has(item.id))return;
+  if(!this.ctx||!catalog[item.kind].sound||this.tracks.has(item.id))return;
   const c=this.ctx,filter=c.createBiquadFilter();
   filter.type='lowpass';filter.Q.value=.48;
   const volume=c.createGain();volume.gain.value=0;
@@ -52,22 +56,35 @@ export class SoundHouse{
   const buffer=this.defaults.get(item.kind);
   const track={kind:item.kind,filter,volume,ambience,stereo,buffer,start:0,end:buffer.duration,source:null,filename:null};
   this.tracks.set(item.id,track);
-  if(!oneShots.has(item.kind))this.loop(track);
+  if(!playsByEvent(item.kind))this.loop(track);
   const recording=recordings[item.kind];
   if(recording){
    const revision=this.revisions.get(item.id)||0;
-   fetch(new URL('../'+recording,import.meta.url)).then(response=>{
-    if(!response.ok)throw Error('录音路径无效');
-    return response.arrayBuffer();
-   }).then(buffer=>c.decodeAudioData(buffer)).then(decoded=>{
+   this.recording(recording).then(decoded=>{
     if(this.tracks.get(item.id)!==track||(this.revisions.get(item.id)||0)!==revision)return;
     this.setBuffer(track,decoded,recording.split('/').pop());
+    track.defaultRecording=recording;
     this.changed(this.running,'default-loaded');
    }).catch(()=>{
     if(this.tracks.get(item.id)===track&&(this.revisions.get(item.id)||0)===revision)
      this.changed(this.running,'default-failed');
    });
   }
+ }
+ recording(path){
+  if(!this.recordedBuffers.has(path)){
+   let embedded={};
+   const manifest=document.querySelector('#offline-audio');
+   if(manifest)embedded=JSON.parse(manifest.textContent);
+   const url=embedded[path]??new URL('../'+path,import.meta.url);
+   const pending=fetch(url).then(response=>{
+    if(!response.ok)throw Error('录音路径无效');
+    return response.arrayBuffer();
+   }).then(buffer=>this.ctx.decodeAudioData(buffer));
+   this.recordedBuffers.set(path,pending);
+   pending.catch(()=>this.recordedBuffers.delete(path));
+  }
+  return this.recordedBuffers.get(path);
  }
  loop(track){
   const c=this.ctx,now=c.currentTime;
@@ -89,8 +106,9 @@ export class SoundHouse{
   this.tracks.delete(id);this.revisions.delete(id);
  }
  setBuffer(track,buffer,filename){
-  track.buffer=buffer;track.filename=filename;track.start=0;track.end=buffer.duration;
-  if(!oneShots.has(track.kind))this.loop(track);
+  track.buffer=buffer;track.filename=filename;track.start=0;track.end=buffer.duration;track.defaultRecording=null;
+  track.customSegment=false;
+  if(!playsByEvent(track.kind))this.loop(track);
  }
  async replace(id,file){
   const track=this.tracks.get(id);
@@ -111,16 +129,35 @@ export class SoundHouse{
   if(!t||!(start>=0&&end-start>=.025&&end<=t.buffer.duration+.0005))
    throw Error('请填写有效的起止秒数，片段至少 0.025 秒。');
   t.start=start;t.end=Math.min(end,t.buffer.duration);
-  if(!oneShots.has(t.kind)&&t.source){
+  t.customSegment=true;
+  if(!playsByEvent(t.kind)&&t.source){
    t.source.source.loopStart=t.start;t.source.source.loopEnd=t.end;
   }
  }
- hit(id,strength=1){
-  const t=this.tracks.get(id);if(!this.running||!t)return;
+ hit(id,strength=1,{duration,randomStart=false,delay=0,rateSpread=.06}={}){
+  const track=this.tracks.get(id);if(!this.running||!track)return;
   const c=this.ctx,s=c.createBufferSource(),g=c.createGain();
-  s.buffer=t.buffer;s.playbackRate.value=.94+Math.random()*.12;
-  g.gain.value=strength;s.connect(g).connect(t.filter);
-  s.start(c.currentTime,t.start,t.end-t.start);
+  const rate=1+(Math.random()*2-1)*rateSpread;
+  const startTime=c.currentTime+delay;
+  let length=Math.min(track.end-track.start,duration?duration*rate:Infinity);
+  let offset=track.start+(randomStart&&!track.customSegment?Math.random()*(track.end-track.start-length):0);
+  if(track.defaultRecording==='audio/tv-bulletin.mp3'&&!track.customSegment){
+   const choices=bulletinSegments.filter((_,index)=>index!==track.lastBulletin);
+   const segment=choices[Math.floor(Math.random()*choices.length)];
+   track.lastBulletin=bulletinSegments.indexOf(segment);
+   offset=segment[0];length=Math.min(segment[1],track.end-offset);
+  }
+  const endTime=startTime+length/rate;
+  s.buffer=track.buffer;s.playbackRate.value=rate;
+  if(duration){
+   const attack=Math.min(.11,length/rate*.14),release=Math.min(.19,length/rate*.16);
+   g.gain.setValueAtTime(0,startTime);
+   g.gain.linearRampToValueAtTime(strength,startTime+attack);
+   g.gain.setValueAtTime(strength,endTime-release);
+   g.gain.linearRampToValueAtTime(0,endTime);
+  }else g.gain.value=strength;
+  s.connect(g).connect(track.filter);
+  s.start(startTime,offset,length);
   s.onended=()=>{s.disconnect();g.disconnect();};
  }
  update(state){

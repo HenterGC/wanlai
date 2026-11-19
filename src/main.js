@@ -1,6 +1,8 @@
 import {animate,canvas,changeWall,pick,previewItem,removeItem,syncItem} from './scene.js';
-import {catalog,layout,roomNames} from './layout.js';
+import {catalog,connections,exteriorGlassWalls,itemCategories,layout,roomNames} from './layout.js';
 import {SoundHouse} from './audio.js';
+import {weatherProfiles} from './weather.js';
+import {createActivity,activityProfiles} from './activity.js';
 const $=(selector)=>document.querySelector(selector);
 const put=(tag,text)=>{const node=document.createElement(tag);if(text)node.textContent=text;return node;};
 const option=(value,name)=>new Option(name,value);
@@ -9,49 +11,94 @@ const press=(el,on)=>el.setAttribute('aria-pressed',String(on));
 const items=new Map(layout.starting.map(item=>[item.id,{...item}]));
 const state={
  items,wallMaterials:new Map(),listener:{room:'bed',x:.66,z:2.58},
- opened:false,time:'night',rain:true,selected:null,placing:null,bucket:null,
+ opened:false,lights:{bed:true,living:true,kitchen:true,yard:true},time:'night',weather:'rain',rain:true,audioPlaying:false,selected:null,placing:null,bucket:null,
 };
-let nextId=0,wall='bed-out',candidate=null,noticeTimer;
+let nextId=0,wall='bed-out',wallScope='all',candidate=null,noticeTimer;
 const note=(text='')=>{$('#status').textContent=text;};
+const activities=createActivity();
 const showPlay=(playing,event)=>{
+ state.audioPlaying=playing;
  const el=$('#play');el.textContent=playing?'Ⅱ　暂停试听':audio.ctx?'▶　继续试听':'▶　开始试听';
  press(el,playing);
  if(event==='default-failed')note('默认录音无法加载，已保留合成声音。');
  if(event==='default-loaded')renderEditor();
 };
 const audio=new SoundHouse(showPlay);
-const materials={brick:'砖',wood:'木',glass:'玻璃'};
+const materials={brick:['砖','厚重偏闷'],wood:['木','更通透'],glass:['玻璃','偏亮清脆']};
 const names={morning:'清晨',dusk:'黄昏',night:'夜晚'};
-const surfaceText={floor:'点击空地摆放',table:'点击任一桌面或台面摆放',hang:'点击屋檐、窗框或墙上的金色挂钩'};
-const sounds=['tv','pan','chime','rain','air'];
-const roomSelect=$('#room'),wallSelect=$('#wall');
+const surfaceText={floorOrTable:'点击空地或桌面摆放',outdoor:'点击任一室外空地摆放',floor:'点击空地摆放',table:'点击任一桌面或台面摆放',hang:'点击屋檐、窗框或墙上的金色挂钩'};
+const sounds=['tv','pan','chime','rain','windowRain','air'];
+const roomSelect=$('#room'),wallSelect=$('#wall'),scopeSelect=$('#wall-scope'),weatherSelect=$('#weather-select');
+const weatherGroups=new Map();
+for(const [id,profile] of Object.entries(weatherProfiles)){
+ if(!weatherGroups.has(profile.group)){
+  const group=put('optgroup');group.label=profile.group;weatherGroups.set(profile.group,group);weatherSelect.append(group);
+ }
+ weatherGroups.get(profile.group).append(option(id,profile.name));
+}
+weatherSelect.onchange=()=>{state.weather=weatherSelect.value;updateWeather();};
 for(const [id,name] of Object.entries(roomNames))roomSelect.add(option(id,name));
 for(const item of layout.walls)wallSelect.add(option(item.id,item.name));
-wallSelect.value=wall;
-for(const [id,name] of Object.entries(materials)){
+function targetedWalls(){
+ if(wallScope==='single')return [wall];
+ if(wallScope==='all')return layout.walls.map(({id})=>id);
+ const room=state.listener.room;
+ const prefix={bed:'bed-',living:'living-',kitchen:'kitchen-',yard:'yard-'}[room];
+ return Array.from(new Set([
+  ...layout.walls.filter(({id})=>id.startsWith(prefix)).map(({id})=>id),
+  ...connections.filter(([a,b])=>a===room||b===room).map(([,,id])=>id),
+ ]));
+}
+for(const [id,[name,description]] of Object.entries(materials)){
  const el=button(name,()=>{
-  state.wallMaterials.set(wall,id);changeWall(wall,id);renderWalls();updateSound();
-  note(layout.walls.find(w=>w.id===wall).name+'已换为'+name+'。');
+  for(const target of targetedWalls()){
+   if(state.wallMaterials.get(target)===id)continue;
+   state.wallMaterials.set(target,id);changeWall(target,id);
+  }
+  syncGlassRain();renderWalls();updateSound();
+  note('已应用'+name+'墙。');
  });
- el.dataset.material=id;$('#materials').append(el);
+ el.dataset.material=id;el.append(put('small',description));$('#materials').append(el);
 }
 function renderWalls(){
+ scopeSelect.value=wallScope;
+ wallSelect.hidden=wallScope!=='single';
  wallSelect.value=wall;
- for(const el of $('#materials').children)press(el,state.wallMaterials.get(wall)===el.dataset.material);
+ const wallIds=targetedWalls();
+ $('#wall-target').textContent=wallScope==='room'?roomNames[state.listener.room]+'相关墙面 · '+wallIds.length+' 面':
+  wallScope==='all'?'整屋 · '+wallIds.length+' 面':'';
+ for(const el of $('#materials').children)press(el,wallIds.every(id=>state.wallMaterials.get(id)===el.dataset.material));
 }
 wallSelect.onchange=()=>{wall=wallSelect.value;renderWalls();};
+scopeSelect.onchange=()=>{wallScope=scopeSelect.value;renderWalls();};
 renderWalls();
+function syncGlassRain(){
+ const windowTrack=items.get('windowRain');
+ const wallCount=Object.keys(exteriorGlassWalls).filter(id=>state.wallMaterials.get(id)==='glass').length;
+ for(const wall of layout.walls){
+  const room=exteriorGlassWalls[wall.id];
+  if(!room)continue;
+  const id='glass-rain-'+wall.id;
+  if(state.wallMaterials.get(wall.id)!=='glass'){
+   if(items.delete(id))audio.remove(id);
+   continue;
+  }
+  const item=items.get(id)??{id,kind:'windowRain',glassWall:wall.id,room,x:wall.x,z:wall.z,y:Math.max(.24,wall.h*.63)};
+  item.volume=windowTrack.volume*.78/Math.max(1,wallCount**.28);item.muted=windowTrack.muted;
+  items.set(id,item);audio.add(item);
+ }
+}
 function updateSound(){
  state.bucket=Array.from(items.values()).find(item=>item.kind==='bucket'&&item.room==='yard'&&Math.hypot(item.x-layout.drip.x,item.z-layout.drip.z)<.23);
  audio.update(state);
 }
-function setListener(room,x,z){
+function setListener(room,x,z,y=0,placeName=null){
  const center=layout.rooms.find(entry=>entry.id===room);
- state.listener={room,x:x??center.x,z:z??center.z};
- renderListener();updateSound();
+ state.listener={room,x:x??center.x,z:z??center.z,y,placeName};
+ renderListener();renderWalls();updateSound();
 }
 function renderListener(){
- const name=roomNames[state.listener.room];
+ const name=state.listener.placeName??roomNames[state.listener.room];
  roomSelect.value=state.listener.room;$('#position').textContent='◉ 听音点 · '+name;
 }
 roomSelect.onchange=()=>setListener(roomSelect.value);
@@ -71,14 +118,17 @@ function toggleWindow(){
 }
 $('#window').onclick=toggleWindow;
 function updateWeather(){
- const caption=state.time==='night'?(state.rain?'雨夜':'晴夜'):(names[state.time]+' · '+(state.rain?'雨天':'晴天'));
+ const profile=weatherProfiles[state.weather];
+ state.rain=Boolean(profile.rain);
+ const caption=state.time==='night'&&state.weather==='rain'?'雨夜':names[state.time]+' · '+profile.name;
  $('#weather').textContent=caption;$('.stage').dataset.time=state.time;
  for(const el of document.querySelectorAll('[data-time]:is(button)'))press(el,el.dataset.time===state.time);
- for(const el of document.querySelectorAll('[data-weather]'))press(el,(el.dataset.weather==='rain')===state.rain);
+ weatherSelect.value=state.weather;
+ if((state.selected==='thunder'&&state.weather!=='storm')||(state.selected==='windowRain'&&!state.rain)){state.selected=null;renderEditor();}
+ renderSources();
  updateSound();
 }
 for(const el of document.querySelectorAll('button[data-time]'))el.onclick=()=>{state.time=el.dataset.time;updateWeather();};
-for(const el of document.querySelectorAll('[data-weather]'))el.onclick=()=>{state.rain=el.dataset.weather==='rain';updateWeather();};
 const edit=$('#edit');
 function selectItem(id){
  state.selected=id;edit.open=true;renderSources();renderEditor();note();
@@ -88,18 +138,20 @@ function itemName(item){
  return catalog[item.kind].name+(siblings.length>1?' '+(siblings.indexOf(item)+1):'');
 }
 function toggleMute(item){
- item.muted=!item.muted;updateSound();renderSources();renderEditor();
+ item.muted=!item.muted;if(item.id==='windowRain')syncGlassRain();updateSound();renderSources();renderEditor();
 }
 function renderSources(){
  const root=$('#sources');root.replaceChildren();
  const sorted=Array.from(items.values()).sort((a,b)=>(sounds.indexOf(a.kind)+sounds.length)%sounds.length-(sounds.indexOf(b.kind)+sounds.length)%sounds.length);
  for(const item of sorted){
+  if(item.glassWall)continue;
+  if((item.kind==='thunder'&&state.weather!=='storm')||(item.kind==='windowRain'&&!state.rain))continue;
   const row=put('div');row.className='source';
   const pickButton=button(itemName(item),()=>selectItem(item.id));
   pickButton.dataset.itemId=item.id;
   press(pickButton,state.selected===item.id);
   const track=audio.tracks.get(item.id);
-  const info=roomNames[item.room]+(track?.filename?' · 本地/项目录音':'');
+  const info=(item.placeName??roomNames[item.room])+(track?.filename?' · 本地/项目录音':'');
   pickButton.append(put('small',info));
   row.append(pickButton);
   if(catalog[item.kind].sound){
@@ -115,17 +167,18 @@ function renderEditor(){
  const root=$('#editor');root.replaceChildren();edit.hidden=!item;
  if(!item)return;
  $('#edit-title').textContent=itemName(item)+' · 编辑';
- const virtual=['air','rain'].includes(item.kind);
+ const virtual=['air','rain','thunder','windowRain'].includes(item.kind);
  if(catalog[item.kind].sound){
   const track=audio.tracks.get(item.id);
   const caption=put('label','音量');const input=put('input');
   Object.assign(input,{type:'range',min:'0',max:'1',step:'.01',value:item.volume});
-  input.oninput=()=>{item.volume=Number(input.value);updateSound();};
+  input.oninput=()=>{item.volume=Number(input.value);if(item.id==='windowRain')syncGlassRain();updateSound();};
   caption.append(input);root.append(caption);
   const file=put('input');file.type='file';file.accept='audio/*,.wav,.mp3,.m4a,.ogg';
   const label=put('label','替换录音');
   label.append(file);root.append(label);
-  const asset=put('p',track?.filename||'原创合成试听音');asset.title=asset.textContent;asset.style.overflowWrap='anywhere';root.append(asset);
+  const recordedLabel={'tv-bulletin.mp3':'本地新闻简报 · 普通话合成播报','dog-bark.mp3':'真实狗叫录音'};
+  const asset=put('p',recordedLabel[track?.filename]||track?.filename||'原创合成试听音');asset.title=asset.textContent;asset.style.overflowWrap='anywhere';root.append(asset);
   file.onchange=async()=>{
    const chosen=file.files?.[0];if(!chosen)return;
    try{
@@ -145,12 +198,12 @@ function renderEditor(){
     Object.assign(field,{type:'number',min:'0',max:String(track.buffer.duration),step:'.001',value:String(Number(value.toFixed(6)))});
     label.append(field);range.append(label);return field;
    }
-   const eventSound=['bucket','chime'].includes(item.kind);
+   const eventSound=Boolean(activityProfiles[item.kind])||['bucket','chime'].includes(item.kind);
    const from=timeField('起点（秒）',track.start),to=timeField('终点（秒）',track.end);
-   root.append(range,button(eventSound?'应用敲击片段':'应用循环片段',()=>{
+   root.append(range,button(eventSound?'应用触发片段':'应用循环片段',()=>{
     try{
      if(!from.value||!to.value)throw Error('请填写音频的起点和终点。');
-     audio.segment(item.id,Number(from.value),Number(to.value));note(eventSound?'下次碰撞会播放这个片段。':'循环片段已更新。');
+     audio.segment(item.id,Number(from.value),Number(to.value));note(eventSound?'下次声音事件会使用这个片段。':'循环片段已更新。');
     }catch(error){note(error.message);}
    }));
   }else root.append(put('p','开始试听或载入录音后可调整播放片段。'));
@@ -172,7 +225,7 @@ function updatePreview(event,showLabel=true){
  if(candidate){
   candidate={...candidate,angle:candidate.angle??items.get(placing.id)?.angle??0};
   previewItem(placing.kind,candidate);
-  if(showLabel)$('#placement-text').textContent=catalog[placing.kind].name+' · '+roomNames[candidate.room]+'，点击放好';
+  if(showLabel)$('#placement-text').textContent=catalog[placing.kind].name+' · '+(candidate.placeName??roomNames[candidate.room])+'，点击放好';
  }else{
   previewItem(placing.kind,null);
   if(showLabel)$('#placement-text').textContent=surfaceText[catalog[placing.kind].surface];
@@ -210,15 +263,47 @@ function place(event,point){
   noticeTimer=setTimeout(()=>{notice.hidden=true;},2400);
  }
 }
-for(const kind of ['radio','fan','clock','chime','bucket','plant']){
- const el=button(catalog[kind].name,()=>startPlacement(kind));
- el.title=surfaceText[catalog[kind].surface];$('#items').append(el);
+const lightButtons=$('#light-buttons');
+const allLights=button('',()=>{
+ const on=Object.values(state.lights).some(value=>!value);
+ for(const room of Object.keys(state.lights))state.lights[room]=on;
+ renderLights();
+});
+lightButtons.append(allLights);
+for(const room of ['living','kitchen','bed','yard']){
+ const el=button(room==='yard'?'室外':roomNames[room],()=>{
+  state.lights[room]=!state.lights[room];renderLights();
+ });
+ el.dataset.light=room;lightButtons.append(el);
 }
+function renderLights(){
+ const allOn=Object.values(state.lights).every(Boolean);
+ allLights.textContent=allOn?'关闭全部灯光':'打开全部灯光';
+ for(const el of lightButtons.querySelectorAll('[data-light]'))press(el,state.lights[el.dataset.light]);
+}
+renderLights();
+let category=itemCategories[0];
+const categoryTabs=$('#category-tabs');
+function renderLibrary(){
+ for(const tab of categoryTabs.children)press(tab,tab.dataset.category===category.id);
+ const grid=$('#items');grid.replaceChildren();
+ for(const kind of category.items){
+  const el=button(catalog[kind].name,()=>startPlacement(kind));
+  el.title=surfaceText[catalog[kind].surface];grid.append(el);
+ }
+}
+for(const choice of itemCategories){
+ const tab=button(choice.name,()=>{category=choice;renderLibrary();});tab.dataset.category=choice.id;categoryTabs.append(tab);
+}
+renderLibrary();
 canvas.addEventListener('listen-room',event=>{
- if(!state.placing)setListener(event.detail);
+ if(state.placing)return;
+ const area=layout.outdoorAreas.find(o=>o.id===event.detail);
+ if(area)setListener(area.room,area.x,area.z,area.y,area.name);
+ else setListener(event.detail);
 });
 canvas.addEventListener('place-drip',()=>{
- if(state.placing?.kind==='bucket')place(null,{...layout.drip,y:0,angle:items.get(state.placing.id)?.angle??0});
+ if(state.placing?.kind==='bucket')place(null,{...layout.drip,y:0,area:null,placeName:null,angle:items.get(state.placing.id)?.angle??0});
 });
 canvas.addEventListener('pointermove',event=>{if(state.placing)updatePreview(event);});
 canvas.addEventListener('pointerdown',event=>{if(state.placing)updatePreview(event);});
@@ -229,11 +314,14 @@ canvas.addEventListener('click',event=>{
  if(!hit)return;
  if(hit.window){toggleWindow();return;}
  if(hit.item){selectItem(hit.item);return;}
+ if(hit.light){
+  state.lights[hit.light]=!state.lights[hit.light];renderLights();return;
+ }
  if(hit.wall){
-  wall=hit.wall;$('#walls').open=true;renderWalls();
+  wall=hit.wall;wallScope='single';$('#walls').open=true;renderWalls();
   note('已选中'+layout.walls.find(w=>w.id===wall).name+'。');return;
  }
- if(hit.room)setListener(hit.room,hit.x,hit.z);
+ if(hit.room)setListener(hit.room,hit.x,hit.z,hit.baseY??hit.ground??0,hit.placeName);
 });
 document.addEventListener('keydown',event=>{if(event.key==='Escape')stopPlacement();});
 $('#collapse').onclick=()=>{
@@ -245,4 +333,11 @@ for(const item of items.values())syncItem(item);
 renderSources();updateWeather();renderEditor();
 animate(()=>state,id=>audio.hit(id,.88),strength=>{
  for(const item of items.values())if(item.kind==='chime')audio.hit(item.id,strength);
-});
+},(dt,now)=>{
+ if(!audio.running)return;
+ activities(dt,state,(item,strength,options)=>{
+  if(item.kind==='thunder')state.lightning=now;
+  item.activity={at:now,duration:options.duration};
+  audio.hit(item.id,strength,options);
+ });
+},()=>audio.update(state));

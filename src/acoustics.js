@@ -1,8 +1,9 @@
 import {connections} from './layout.js';
+import {weatherProfiles} from './weather.js';
 const materials={
- brick:{gain:1,cutoff:1},wood:{gain:1.40,cutoff:1.73},glass:{gain:1.10,cutoff:1.31},
+ brick:{gain:.81,cutoff:.73},wood:{gain:1.59,cutoff:2.18},glass:{gain:1.19,cutoff:3.64},
 };
-const directionality={tv:.36,radio:.23,fan:.16};
+const directionality={tv:.36,radio:.23,fan:.16,speaker:.32};
 const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
 export const roomAcoustics={
  bed:{tail:.19,decay:5.8,absorption:1200,reflections:[.013,.028,.046],level:.34},
@@ -10,14 +11,14 @@ export const roomAcoustics={
  kitchen:{tail:.43,decay:4.1,absorption:4300,reflections:[.012,.025,.051],level:.73},
  yard:{tail:.16,decay:6.5,absorption:2500,reflections:[.044,.083],level:.16},
 };
-export function acoustics(item,listener,{opened,wallMaterials,rain,time}){
+export function acoustics(item,listener,{opened,wallMaterials,rain,time,weather}){
  const sameRoom=item.room===listener.room;
  let transmission=1,barrierCutoff=18000;
  if(!sameRoom){
   const edge=connections.find(([a,b])=>(a===item.room&&b===listener.room)||(b===item.room&&a===listener.room));
   if(edge){
    const [,,wall,loss,hz]=edge;
-   const material=materials[wallMaterials.get(wall)??'brick'];
+   const material=materials[wallMaterials.get(wall)]??{gain:1,cutoff:1};
    transmission=loss*material.gain;
    barrierCutoff=hz*material.cutoff;
    if(wall==='bed-out'&&opened){
@@ -27,9 +28,10 @@ export function acoustics(item,listener,{opened,wallMaterials,rain,time}){
    }
   }
  }
- const dx=item.x-listener.x,dz=item.z-listener.z;
+ const position=item.motionPosition??item;
+ const dx=position.x-listener.x,dz=position.z-listener.z;
  const planarDistance=Math.hypot(dx,dz);
- const distance=Math.hypot(planarDistance,((item.y??0)-.82)*.55);
+ const distance=Math.hypot(planarDistance,((item.y??0)-((listener.y??0)+.82))*.55);
  const distanceFalloff=1/(1+.16*distance+.115*distance**2);
  const distanceCutoff=16000/(1+.09*distance+.035*distance**2);
  const angle=item.angle??0;
@@ -39,8 +41,13 @@ export function acoustics(item,listener,{opened,wallMaterials,rain,time}){
  const screenX=.835*dx-.55*dz;
  const pan=clamp(screenX/(1.25+planarDistance*.58)*.9,-.83,.83)*(sameRoom?1:.75);
  let environment=1;
- if(item.kind==='rain'&&!rain)environment=0;
- if(item.kind==='air')environment={night:.32,dusk:.68,morning:1}[time]*(rain?.44:1);
+ const outdoor=weatherProfiles[weather];
+ if(item.kind==='rain')environment=rain?Math.sqrt((outdoor?.rain??.84)/.84):0;
+ if(item.kind==='windowRain')environment=rain?(!item.glassWall&&opened?.15:1)*(outdoor?.rain??.84):0;
+ if(item.kind==='thunder')environment=weather==='storm'?1:0;
+ if(item.kind==='person'&&weather==='snow')environment=.66;
+ if(item.kind==='bird'&&weather==='storm')environment=.32;
+ if(item.kind==='air')environment={night:.32,dusk:.68,morning:1}[time]*(rain?.44:1)*(weather==='windy'?2.9:1);
  const level=item.muted?0:item.volume*transmission*environment*(1-offAxis*.55);
  const direct=level*distanceFalloff;
  const room=roomAcoustics[listener.room];

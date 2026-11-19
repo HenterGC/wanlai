@@ -2,10 +2,28 @@ export const roomNames={bed:'卧室',living:'客厅',kitchen:'厨房',yard:'庭�
 export const catalog=Object.fromEntries([
  ['tv','电视','table'],['pan','炒锅','table'],['chime','风铃','hang'],['radio','收音机','table'],
  ['fan','风扇','floor'],['clock','挂钟','hang'],['bucket','铁桶','floor'],['plant','盆栽','floor'],
- ['rain','庭院雨声','floor'],['air','环境底声','floor'],
-].map(([id,name,surface])=>[id,{name,surface,sound:id!=='plant'}]));
+ ['rain','庭院雨声','floor'],['air','环境底声','floor'],['thunder','远雷','floor'],['windowRain','雨打玻璃','floor'],
+ ['person','散步的人','outdoor'],['dog','小狗','outdoor'],['bird','小鸟','outdoor'],['cat','小猫','outdoor'],
+ ['speaker','音响','floorOrTable'],['bench','庭院长椅','outdoor'],['bicycle','自行车','outdoor'],['lamp','台灯','table'],
+].map(([id,name,surface])=>[id,{name,surface,sound:!['plant','bench','bicycle','lamp'].includes(id)}]));
+export const exteriorGlassWalls={
+ 'living-back':'living','living-side':'living','living-out':'living',
+ 'kitchen-back':'kitchen','kitchen-side':'kitchen','bed-front':'bed','bed-out':'bed',
+};
+export const itemCategories=[
+ {id:'appliances',name:'家电',items:['tv','speaker','radio','pan','fan','lamp']},
+ {id:'hanging',name:'悬挂',items:['chime','clock']},
+ {id:'courtyard',name:'庭院',items:['bucket','plant','bench','bicycle']},
+ {id:'living',name:'人物动物',items:['person','dog','cat','bird']},
+];
 export const layout={
  name:'雨庭小屋',
+ outdoorGround:{id:'surroundings',name:'屋外空地',room:'yard',x:0,z:0,w:54,d:54,y:-.474},
+ outdoorAreas:[
+  {id:'path',name:'门前小径',room:'yard',x:-2.47,z:5.42,w:4.64,d:2.65,y:-.39},
+  {id:'garden',name:'窗外花园',room:'yard',x:5.57,z:2.16,w:2.09,d:5.36,y:-.36},
+  {id:'grove',name:'树篱休息区',room:'yard',x:-6.05,z:2.15,w:2.06,d:4.45,y:-.40},
+ ],
  rooms:[
  ['living',-2.5,-2.3,5,4.6,0xa87556],['kitchen',2.25,-2.3,4.5,4.6,0x96786c],
  ['bed',1.85,2.03,5.3,4.06,0x8c8d74],['yard',-3.08,2.05,4.09,4.10,0x455969],
@@ -24,12 +42,17 @@ export const layout={
  starting:[
  ['tv','living',-2.65,.61,-3.89,.72],['pan','kitchen',1.38,1,-4.02,.82],
  ['chime','yard',-2.08,2.04,.59,.42],['rain','yard',-2.04,0,1.9,.78],['air','yard',-3,0,2.7,.24],
- ].map(([kind,room,x,y,z,volume])=>({id:kind,kind,room,x,y,z,volume,angle:0,muted:false})),
+ ['thunder','yard',-3.6,1.3,4.2,.92],
+ ['windowRain','bed',4.42,1.19,1.85,.44],
+ ['bench','yard',-3.56,-.40,5.69,.72],
+ ].map(([kind,room,x,y,z,volume])=>({id:kind,kind,room,x,y,z,volume,angle:kind==='bench'?.42:0,muted:false,placeName:kind==='bench'?'门前小径':null})),
  tables:[
  ['living',-2.85,-2.65,1.4,.66,.46],['living',-2.6,-3.95,2.4,.61,.61],
  ['kitchen',2.73,-1.36,1.48,1.06,.75],['kitchen',1.91,-4.03,3.48,.82,1],
  ['yard',-3.77,2.7,1.27,.82,.71],['bed',3.66,3.64,.65,.65,.51],
- ].map(([room,x,z,w,d,y])=>({room,x,z,w,d,y})),
+ ['yard',-1.47,5.48,.65,.62,.10,-.39,'门前小径'],
+ ['yard',5.58,3.77,.76,.65,.18,-.36,'窗外花园'],
+ ].map(([room,x,z,w,d,y,ground=0,placeName])=>({room,x,z,w,d,y,ground,placeName})),
  hooks:[
  ['yard',-2.08,2.04,.59],['yard',-1.35,2.04,.59],['bed',4.35,1.93,1.64,Math.PI/2],
  ['living',-4.15,2.22,-4.49],['kitchen',3.04,2.28,-4.49],

@@ -1,6 +1,7 @@
 // 原创临时合成试听音。项目录音可放到 audio/，见 README。
 export const recordings={
- tv:null,pan:null,chime:null,rain:null,radio:null,fan:null,clock:null,bucket:null,air:null,
+ tv:'audio/tv-bulletin.mp3',pan:null,chime:null,rain:null,radio:null,fan:null,clock:null,bucket:null,air:null,
+ person:null,dog:'audio/dog-bark.mp3',bird:null,cat:null,speaker:null,thunder:null,windowRain:null,
 };
 const TAU=2*Math.PI;
 const sine=(f,t)=>Math.sin(TAU*f*t);
@@ -78,55 +79,6 @@ function skillet(ctx){
   }
  },{loop:true});
 }
-function television(ctx){
- return render(ctx,19,3467,(out,sr,random)=>{
-  // These formant syllables suggest a TV conversation without using recorded speech.
-  const vowels=[[730,1240,2540],[480,1770,2530],[310,2100,2950],[380,940,2310],[520,1330,2670],[290,870,2170]];
-  const phrases=[
-   [.22,141,7],[2.16,179,6],[3.82,132,9],[6.33,155,5],[7.79,186,8],
-   [10.04,131,6],[11.81,177,9],[14.16,136,5],[15.56,154,9],[17.62,185,4],
-  ];
-  for(const [entry,base,count] of phrases){
-   let at=entry;
-   for(let k=0;k<count;k++){
-    const duration=.114+random()*.108, pitch=base*(1.12-k*.018+random()*.23);
-    const vowel=vowels[Math.floor(random()*vowels.length)];
-    const f0=pitch*(.93+.14*random()),amplitude=.10+random()*.109;
-    const rasp=random()*.13+.03, onset=.019+.038*random();
-    const harmonics=Array.from({length:Math.min(24,Math.floor(3750/f0))},(_,i)=>{
-     const h=i+1,f=f0*h;
-     const response=.10+vowel.reduce((sum,target,formant)=>{
-      const width=[165,310,490][formant];
-      return sum+[1,.69,.35][formant]*Math.exp(-(((f-target)/width)**2));
-     },0);
-     return response/h**.74;
-    });
-    let mouth=0;
-    addEvent(out,sr,at,duration,t=>{
-     const envelope=Math.min(1,t/onset)*Math.min(1,(duration-t)/.038);
-     const p=t/duration,phase=TAU*f0*(t+.074*(t-t*p/2))+.14*sine(4.3,t);
-     const raw=2*random()-1;
-     mouth+=.35*(raw-mouth);
-     let voiced=0,last=0,present=Math.sin(phase);
-     const cosine=2*Math.cos(phase);
-     for(const level of harmonics){
-      voiced+=level*present;
-      const next=cosine*present-last;
-      last=present;present=next;
-     }
-     return amplitude*envelope*(voiced+(raw-mouth)*(p<.28?.48:rasp));
-    });
-    at+=duration*(.77+random()*.35)+.016;
-   }
-  }
-  let bed=0;
-  for(let i=0;i<out.length;i++){
-   bed+=.09*(2*random()-1-bed);
-   const t=i/sr;
-   out[i]+=.017*bed+.012*sine(146.8,t)*(.46+.54*sine(.24,t));
-  }
- },{loop:true});
-}
 function radio(ctx){
  const beat=.43;
  const melody=[57,60,64,67,64,62,60,55,57,60,64,69,67,64,62,55];
@@ -178,13 +130,107 @@ function strike(ctx,bucket){
   }
  });
 }
+function speakerMusic(ctx){
+ const beat=.49;
+ const keys=[57,60,64,69,55,60,64,67,53,57,60,64,55,59,62,67];
+ return render(ctx,beat*48,612,(out,sr,random)=>{
+  for(let i=0;i<out.length;i++){
+   const t=i/sr,step=Math.floor(t/beat),p=t%beat;
+   const chord=Math.floor(step/4)%4;
+   const bass=midi([45,43,41,43][chord]);
+   const note=midi(keys[(chord*4+step%4+Math.floor(step/16))%16]);
+   const phrase=Math.min(p*80,1)*Math.exp(-p*5.9);
+   const kick=step%4===0?.106*Math.exp(-p*21)*Math.sin(TAU*(89*p-80*p*p)):0;
+   const brush=(random()*2-1)*(step%2===0?.014:.027)*Math.exp(-(p%(beat/2))*30);
+   const lead=.09*sine(note,p)+.026*sine(note*2.003,p)+.011*sine(note*3.014,p);
+   out[i]=phrase*(lead+.095*sine(bass,p)+.022*sine(bass*2,p))+kick+brush;
+  }
+ },{loop:true});
+}
+function catCall(ctx){
+ return render(ctx,1.25,173,(out,sr,random)=>{
+  addEvent(out,sr,.075,.68,t=>{
+   const pitch=TAU*(440*t+280*t*t-390*t*t*t);
+   const shape=Math.sin(Math.PI*t/.68)**1.3;
+   return shape*(.13*Math.sin(pitch)+.076*Math.sin(2*pitch)+.034*Math.sin(3*pitch)+.013*(2*random()-1));
+  });
+ });
+}
+function footsteps(ctx){
+ return render(ctx,2.75,392,(out,sr,random)=>{
+  for(const [at,level] of [[.09,.17],[.61,.138],[1.16,.16],[1.74,.13],[2.29,.128]]){
+   let dull=0,grit=0;
+   addEvent(out,sr,at,.25,t=>{
+    const n=2*random()-1;dull+=.025*(n-dull);grit+=.35*(n-grit);
+    const envelope=Math.min(t*160,1)*Math.exp(-t*22);
+    return envelope*(level*(.86*sine(91-65*t,t)+dull*.75)+(grit-dull)*.095*Math.exp(-t*12));
+   });
+  }
+ });
+}
+function birdCall(ctx){
+ return render(ctx,1.72,936,(out,sr)=>{
+  for(const [at,pitch] of [[.09,1720],[.38,2190],[.76,1990],[1.09,1830]]){
+   addEvent(out,sr,at,.15,t=>.125*Math.sin(Math.PI*t/.15)**2*Math.sin(TAU*(pitch*t+2050*t*t-16750*t**3)));
+  }
+ });
+}
+function glassRain(ctx){
+ return render(ctx,12,1889,(out,sr,random)=>{
+  for(let at=.025;at<12;at+=.038+random()**1.7*.43){
+   const pitch=1050+random()*2200, second=310+random()*690,level=.034+.27*random()**2.1;
+   const snap=50+random()*120;
+   let glass=0;
+   addEvent(out,sr,at,.105,t=>{
+    const noise=2*random()-1;
+    glass+=.42*(noise-glass);
+    const attack=Math.min(1,t*2100);
+    const tap=.50*Math.sin(TAU*(pitch*t-pitch*t*t*2.3))*Math.exp(-t*snap);
+    const pane=.34*sine(second,t)*Math.exp(-t*(.57*snap));
+    return attack*level*(tap+pane+.65*(noise-glass)*Math.exp(-t*200));
+   });
+   if(random()<.23)addEvent(out,sr,at+.051,.053,t=>.021*sine(pitch*.84,t)*Math.min(1,t*2200)*Math.exp(-t*128));
+  }
+ },{loop:true});
+}
+function thunder(ctx){
+ return render(ctx,4.6,7609,(out,sr,random)=>{
+  let low=0,rumble=0,middle=0;
+  const slow=coefficient(48,sr),deep=coefficient(137,sr),texture=coefficient(460,sr);
+  for(let i=0;i<out.length;i++){
+   const t=i/sr,n=2*random()-1;
+   low+=slow*(n-low);rumble+=deep*(n-rumble);middle+=texture*(n-middle);
+   const attack=Math.min(t*5,1),roll=.57+.23*sine(.83,t)+.14*sine(1.79,t);
+   out[i]=attack*Math.exp(-t*.73)*roll*(2.4*low+1.25*(rumble-low)+.74*(middle-rumble)+.10*sine(87,t));
+  }
+ });
+}
+function barkFallback(ctx){
+ return render(ctx,3.4,530,(out,sr,random)=>{
+  for(const [at,pitch] of [[.27,205],[1.03,183],[1.47,195]]){
+   let grain=0;
+   addEvent(out,sr,at,.29,t=>{
+    const rise=Math.min(1,t*40),tail=Math.exp(-t*12),phase=TAU*(pitch*t-139*t*t);
+    grain+=.26*(2*random()-1-grain);
+    return rise*tail*(.24*Math.sin(phase)+.11*Math.sin(phase*4)+.13*Math.sin(phase*6)+.17*grain);
+   });
+  }
+ });
+}
 export const oneShots=new Set(['bucket','chime']);
 export function synthesize(ctx,kind){
  if(kind==='rain')return rain(ctx);
  if(kind==='pan')return skillet(ctx);
- if(kind==='tv')return television(ctx);
+ if(kind==='tv')return radio(ctx);
  if(kind==='radio')return radio(ctx);
+ if(kind==='speaker')return speakerMusic(ctx);
+ if(kind==='cat')return catCall(ctx);
  if(kind==='clock')return clock(ctx);
+ if(kind==='person')return footsteps(ctx);
+ if(kind==='bird')return birdCall(ctx);
+ if(kind==='dog')return barkFallback(ctx);
+ if(kind==='thunder')return thunder(ctx);
+ if(kind==='windowRain')return glassRain(ctx);
  if(oneShots.has(kind))return strike(ctx,kind==='bucket');
  return ambient(ctx,kind==='fan');
 }

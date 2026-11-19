@@ -5,7 +5,7 @@
 <section class="stage" aria-label="雨庭小屋场景">
 <div class="atmosphere">
 <div class="seg" aria-label="时间"><button data-time="morning">清晨</button><button data-time="dusk">黄昏</button><button data-time="night" aria-pressed="true">夜晚</button></div>
-<div class="seg" aria-label="天气"><button data-weather="clear">晴天</button><button data-weather="rain" aria-pressed="true">雨天</button></div>
+<label class="weather-select"><span>天气</span><select id="weather-select" aria-label="选择天气"></select></label>
 </div>
 <div id="scene"></div><div id="placement" hidden></div><div id="scene-notice" role="status" hidden></div>
 <div class="scene-foot"><span id="position">◉ 听音点 · 卧室</span><span id="weather">雨夜</span></div>
@@ -17,11 +17,19 @@
 <p>支持外放，戴耳机可体验声音方向</p></section>
 <div id="controls">
 <section><div class="section-title">门窗</div><button id="window" class="wide" aria-pressed="false"><span>卧室外窗</span><b>关闭</b></button></section>
-<section><div class="section-title">声源</div><div id="sources"></div></section>
+<details id="lights"><summary>灯光</summary><div id="light-buttons"></div></details>
+<section id="source-section"><div class="section-title">声源</div><div id="sources"></div></section>
 <details id="edit" hidden><summary id="edit-title">编辑物品</summary><div id="editor"></div></details>
-<details id="library"><summary>＋ 物品库</summary><div id="items"></div></details>
-<details id="walls"><summary>墙面材质</summary><div class="wall-controls"><select id="wall" aria-label="墙段"></select><div id="materials" class="seg"></div></div></details>
-<div id="status" role="status" aria-live="polite"></div>
+<details id="library"><summary>＋ 物品库</summary><div id="category-tabs" class="seg" aria-label="物品分类"></div><div id="items"></div></details>
+<details id="walls"><summary>墙面材质</summary><div class="wall-controls">
+<select id="wall-scope" aria-label="换墙范围"><option value="all">整屋</option><option value="room">当前听音房间</option><option value="single">单面墙</option></select>
+<select id="wall" aria-label="墙段" hidden></select><div id="materials"></div>
+<p id="wall-target"></p></div></details>
+<details id="credits"><summary>录音来源</summary><div class="credit-list">
+<p>电视节目为原创虚构本地新闻简报，使用 <a href="https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh">Kokoro 普通话合成语音</a> 制作。</p>
+<p>狗叫录音 · 维基共享资源 Armartinell · <a href="https://commons.wikimedia.org/wiki/File:Perro_ladrando.ogg">原录音</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></p>
+<p>狗叫录音做过电平和低频调整。其余声音为原创合成。</p>
+</div></details><div id="status" role="status" aria-live="polite"></div>
 </div>
 </aside>
 </main>
