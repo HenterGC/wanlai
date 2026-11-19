@@ -1,11 +1,12 @@
 import {bulletinSegments} from './bulletin.js';
 import {acoustics,roomAcoustics,roomImpulse} from './acoustics.js';
-import {recordings,oneShots,synthesize} from './sounds.js';
+import {recordings,oneShots,rainTextures,synthesize} from './sounds.js';
 import {activityProfiles} from './activity.js';
 import {catalog} from './layout.js';
+const respondsToRain=kind=>kind==='rain'||kind==='windowRain';
 const playsByEvent=kind=>oneShots.has(kind)||Boolean(activityProfiles[kind]);
 export class SoundHouse{
- constructor(changed){this.changed=changed;this.tracks=new Map();this.defaults=new Map();this.recordedBuffers=new Map();this.running=false;this.revisions=new Map();}
+ constructor(changed){this.changed=changed;this.tracks=new Map();this.defaults=new Map();this.recordedBuffers=new Map();this.running=false;this.weather='rain';this.revisions=new Map();}
  init(items){
   const Audio=window.AudioContext||window.webkitAudioContext;
   if(!Audio)throw Error('当前浏览器无法使用网页音频。');
@@ -52,9 +53,9 @@ export class SoundHouse{
   const stereo=c.createStereoPanner?.();
   if(stereo)filter.connect(stereo).connect(volume);else filter.connect(volume);
   volume.connect(this.master);
-  if(!this.defaults.has(item.kind))this.defaults.set(item.kind,synthesize(c,item.kind));
-  const buffer=this.defaults.get(item.kind);
-  const track={kind:item.kind,filter,volume,ambience,stereo,buffer,start:0,end:buffer.duration,source:null,filename:null};
+  const preset=respondsToRain(item.kind)?this.weather:null;
+  const buffer=this.defaultBuffer(item.kind,preset);
+  const track={kind:item.kind,filter,volume,ambience,stereo,buffer,start:0,end:buffer.duration,source:null,filename:null,preset};
   this.tracks.set(item.id,track);
   if(!playsByEvent(item.kind))this.loop(track);
   const recording=recordings[item.kind];
@@ -69,6 +70,22 @@ export class SoundHouse{
     if(this.tracks.get(item.id)===track&&(this.revisions.get(item.id)||0)===revision)
      this.changed(this.running,'default-failed');
    });
+  }
+ }
+ defaultBuffer(kind,weather){
+  const key=weather?kind+':'+weather:kind;
+  if(!this.defaults.has(key))this.defaults.set(key,synthesize(this.ctx,kind,weather??'rain'));
+  return this.defaults.get(key);
+ }
+ setRainTexture(weather){
+  if(!Object.hasOwn(rainTextures,weather)||this.weather===weather)return;
+  this.weather=weather;
+  for(const track of this.tracks.values()){
+   if(!respondsToRain(track.kind)||track.filename||track.preset===weather)continue;
+   track.buffer=this.defaultBuffer(track.kind,weather);
+   track.preset=weather;
+   if(!track.customSegment)track.end=track.buffer.duration;
+   if(track.kind==='rain')this.loop(track,.22);
   }
  }
  recording(path){
@@ -86,17 +103,17 @@ export class SoundHouse{
   }
   return this.recordedBuffers.get(path);
  }
- loop(track){
+ loop(track,fadeTime=.025){
   const c=this.ctx,now=c.currentTime;
   const was=track.source,fade=c.createGain(),source=c.createBufferSource();
   source.buffer=track.buffer;source.loop=true;source.loopStart=track.start;source.loopEnd=track.end;
   fade.gain.value=0;source.connect(fade).connect(track.filter);
-  source.start(now,track.start);fade.gain.setTargetAtTime(1,now,.025);
+  source.start(now,track.start);fade.gain.setTargetAtTime(1,now,fadeTime);
   track.source={source,fade};
   source.onended=()=>{source.disconnect();fade.disconnect();};
   if(was){
-   was.fade.gain.setTargetAtTime(0,now,.025);
-   try{was.source.stop(now+.14);}catch{}
+   was.fade.gain.setTargetAtTime(0,now,fadeTime);
+   try{was.source.stop(now+fadeTime*5.6);}catch{}
   }
  }
  remove(id){
@@ -161,6 +178,7 @@ export class SoundHouse{
   s.onended=()=>{s.disconnect();g.disconnect();};
  }
  update(state){
+  this.setRainTexture(state.weather);
   if(!this.ctx)return;
   const now=this.ctx.currentTime;
   if(this.lastRoom!==state.listener.room){

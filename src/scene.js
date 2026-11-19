@@ -1186,10 +1186,6 @@ export function animate(getState,onHit,onChime,onActivity,onMove){
   const state=getState(),{listener,opened,time,rain,weather,lights,selected,bucket,placing}=state;
   const profile=weatherProfiles[weather];
   const mix=1-Math.exp(-dt*6);
-  const zoom=state.closeView?1.23:1;
-  if(Math.abs(camera.zoom-zoom)>.001){
-   camera.zoom=T.MathUtils.lerp(camera.zoom,zoom,mix*.78);camera.updateProjectionMatrix();
-  }
   for(const [room,line] of floorOutlines){
    line.material.opacity=T.MathUtils.lerp(line.material.opacity,listener.room===room&&!listener.placeName? .40:0,mix);
   }

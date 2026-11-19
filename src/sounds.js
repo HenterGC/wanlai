@@ -27,23 +27,51 @@ function addEvent(data,sr,at,duration,sample){
  const start=Math.floor(at*sr),end=Math.min(data.length,start+Math.round(duration*sr));
  for(let i=start;i<end;i++)data[i]+=sample((i-start)/sr);
 }
-function rain(ctx){
- return render(ctx,17,771,(out,sr,random)=>{
-  let low=0,mid=0,top=0;
-  const a=coefficient(155,sr),b=coefficient(1540,sr),c=coefficient(6500,sr);
+export const rainTextures={
+ drizzle:{
+  seed:1511,band:[110,720,3200],wash:[.32,.17,.041],gap:[.056,.19],
+  pitch:[1720,3960],drop:[.051,.135],decay:[98,180],splash:0,
+ },
+ rain:{
+  seed:771,band:[155,1540,6500],wash:[.67,.31,.20],gap:[.014,.072],
+  pitch:[750,3150],drop:[.044,.15],decay:[34,109],splash:.12,
+ },
+ storm:{
+  seed:9923,band:[112,960,5900],wash:[1.14,.40,.19],gap:[.007,.029],
+  pitch:[460,1860],drop:[.075,.21],decay:[21,69],splash:.68,
+ },
+};
+function rain(ctx,weather){
+ const style=rainTextures[weather];
+ return render(ctx,17,style.seed,(out,sr,random)=>{
+  let low=0,mid=0,top=0,slow=0;
+  const [a,b,c]=style.band.map(hz=>coefficient(hz,sr));
+  const [bass,body,air]=style.wash;
   for(let i=0;i<out.length;i++){
-   const n=random()*2-1;
-   low+=a*(n-low);mid+=b*(n-mid);top+=c*(n-top);
-   const spread=.94+.12*sine(.12,i/sr)+.045*sine(.31,i/sr);
-   out[i]=spread*(low*.74+(mid-low)*.36+(top-mid)*.23);
+   const n=random()*2-1,t=i/sr;
+   low+=a*(n-low);mid+=b*(n-mid);top+=c*(n-top);slow+=.0018*(n-slow);
+   const gust=weather==='storm'?.77+.29*sine(.19,t)+.11*sine(.47,t):.96+.052*sine(.13,t);
+   out[i]=gust*(low*bass+(mid-low)*body+(top-mid)*air+(weather==='storm'?.46*slow:0));
   }
-  for(let at=.02;at<17;at+=.009+.049*random()){
-   const weight=.013+.095*random()**2, pitch=770+random()*2750,stiff=37+random()*74;
-   let drop=0;
-   addEvent(out,sr,at,.083,t=>{
-    drop+=.38*((2*random()-1)-drop);
-    return weight*Math.min(1,t*2400)*Math.exp(-t*stiff)*(.66*drop+.34*Math.sin(TAU*(pitch*t-pitch*t*t*2.8)));
+  const between=([low,high])=>low+(high-low)*random();
+  for(let at=.012;at<17;at+=between(style.gap)){
+   const strength=between(style.drop),pitch=between(style.pitch),decay=between(style.decay);
+   let grain=0;
+   addEvent(out,sr,at,.13,t=>{
+    grain+=.41*(2*random()-1-grain);
+    const tick=Math.sin(TAU*(pitch*t-pitch*t*t*2.25));
+    return strength*Math.min(1,t*2800)*Math.exp(-t*decay)*(.63*tick+.57*grain);
    });
+   if(random()<style.splash){
+    let splash=0,airy=0;
+    const splashTime=at+.027+random()*.014;
+    addEvent(out,sr,splashTime,.21,t=>{
+     const n=2*random()-1;
+     splash+=.05*(n-splash);airy+=.35*(n-airy);
+     const ripple=.55+.38*sine(28,t);
+     return strength*Math.min(1,t*165)*Math.exp(-t*22)*ripple*(.48*(airy-splash)+.95*splash);
+    });
+   }
   }
  },{loop:true});
 }
@@ -175,11 +203,14 @@ function birdCall(ctx){
   }
  });
 }
-function glassRain(ctx){
- return render(ctx,12,1889,(out,sr,random)=>{
-  for(let at=.025;at<12;at+=.038+random()**1.7*.43){
-   const pitch=1050+random()*2200, second=310+random()*690,level=.034+.27*random()**2.1;
-   const snap=50+random()*120;
+function glassRain(ctx,weather){
+ const style=rainTextures[weather];
+ const separation={drizzle:[.21,.73],rain:[.083,.36],storm:[.021,.14]}[weather];
+ return render(ctx,12,1889+style.seed,(out,sr,random)=>{
+  for(let at=.025;at<12;at+=separation[0]+random()**1.48*separation[1]){
+   const pitch=style.pitch[0]+random()*(style.pitch[1]-style.pitch[0]);
+   const second=310+random()*690,level=(weather==='storm'?.065:.025)+style.drop[1]*1.75*random()**1.6;
+   const snap=style.decay[0]+random()*style.decay[1];
    let glass=0;
    addEvent(out,sr,at,.105,t=>{
     const noise=2*random()-1;
@@ -189,7 +220,7 @@ function glassRain(ctx){
     const pane=.34*sine(second,t)*Math.exp(-t*(.57*snap));
     return attack*level*(tap+pane+.65*(noise-glass)*Math.exp(-t*200));
    });
-   if(random()<.23)addEvent(out,sr,at+.051,.053,t=>.021*sine(pitch*.84,t)*Math.min(1,t*2200)*Math.exp(-t*128));
+   if(random()<.10+style.splash*.56)addEvent(out,sr,at+.051,.053,t=>.021*sine(pitch*.84,t)*Math.min(1,t*2200)*Math.exp(-t*128));
   }
  },{loop:true});
 }
@@ -218,8 +249,8 @@ function barkFallback(ctx){
  });
 }
 export const oneShots=new Set(['bucket','chime']);
-export function synthesize(ctx,kind){
- if(kind==='rain')return rain(ctx);
+export function synthesize(ctx,kind,weather='rain'){
+ if(kind==='rain')return rain(ctx,weather);
  if(kind==='pan')return skillet(ctx);
  if(kind==='tv')return radio(ctx);
  if(kind==='radio')return radio(ctx);
@@ -230,7 +261,7 @@ export function synthesize(ctx,kind){
  if(kind==='bird')return birdCall(ctx);
  if(kind==='dog')return barkFallback(ctx);
  if(kind==='thunder')return thunder(ctx);
- if(kind==='windowRain')return glassRain(ctx);
+ if(kind==='windowRain')return glassRain(ctx,weather);
  if(oneShots.has(kind))return strike(ctx,kind==='bucket');
  return ambient(ctx,kind==='fan');
 }

@@ -9,7 +9,7 @@ export const activityProfiles={
  person:{first:[1.0,3.7],gap:[5.5,14],duration:[1.75,2.45],strength:[.71,1.04]},
  dog:{first:[1.7,4.5],gap:[9,23],duration:[2.0,3.4],strength:[.56,.85],randomStart:true},
  bird:{first:[2.2,5.7],gap:[8,18],duration:[1.0,1.65],strength:[.45,.85]},
- thunder:{first:[2.9,7.3],gap:[12,28],duration:[3.7,4.5],strength:[.65,.95],delay:.55},
+ thunder:{first:[2.9,7.3],gap:[12,28],duration:[3.7,4.5],strength:[.65,.95],delay:[.65,2.5]},
 };
 export function createActivity(random=Math.random){
  const slots=new Map();
@@ -27,7 +27,7 @@ export function createActivity(random=Math.random){
    const duration=between(profile.duration);
    slots.set(item.id,time+duration+between(profile.gap));
    emit(item,between(profile.strength),{
-    duration,randomStart:profile.randomStart,delay:profile.delay,rateSpread:profile.rateSpread,
+    duration,randomStart:profile.randomStart,delay:profile.delay?between(profile.delay):0,rateSpread:profile.rateSpread,
    });
   }
   for(const id of slots.keys())if(!state.items.has(id))slots.delete(id);

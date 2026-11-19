@@ -1,5 +1,4 @@
 import {connections} from './layout.js';
-import {weatherProfiles} from './weather.js';
 const materials={
  brick:{gain:.81,cutoff:.73},wood:{gain:1.59,cutoff:2.18},glass:{gain:1.19,cutoff:3.64},
 };
@@ -41,9 +40,8 @@ export function acoustics(item,listener,{opened,wallMaterials,rain,time,weather}
  const screenX=.835*dx-.55*dz;
  const pan=clamp(screenX/(1.25+planarDistance*.58)*.9,-.83,.83)*(sameRoom?1:.75);
  let environment=1;
- const outdoor=weatherProfiles[weather];
- if(item.kind==='rain')environment=rain?Math.sqrt((outdoor?.rain??.84)/.84):0;
- if(item.kind==='windowRain')environment=rain?(!item.glassWall&&opened?.15:1)*(outdoor?.rain??.84):0;
+ if(item.kind==='rain')environment=rain?1:0;
+ if(item.kind==='windowRain')environment=rain?(!item.glassWall&&opened?.15:1):0;
  if(item.kind==='thunder')environment=weather==='storm'?1:0;
  if(item.kind==='person'&&weather==='snow')environment=.66;
  if(item.kind==='bird'&&weather==='storm')environment=.32;
