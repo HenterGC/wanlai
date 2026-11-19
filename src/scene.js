@@ -3,7 +3,7 @@ import {layout,catalog,roomNames} from './layout.js';
 const world=new T.Scene();
 const camera=new T.OrthographicCamera();
 camera.position.set(10,11,15);
-camera.lookAt(-.22,.48,-.32);
+camera.lookAt(-.27,.65,-.26);
 const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
 const host=document.querySelector('#scene');
 host.append(renderer.domElement);
@@ -55,7 +55,7 @@ function glow(p,x,y,z,color,power,range){
 const targets=[], walls=new Map(), models=new Map(), hinges=[];
 const ink=0x242b35, brass=0xc18e53, oak=0x815036, honey=0xb98250, linen=0xcbbfa9, teal=0x477775;
 const glass=new T.MeshStandardMaterial({color:0x70b2c9,transparent:true,opacity:.35,depthWrite:false,metalness:.25,roughness:.12,side:T.DoubleSide});
-const largeGround=box(world,0,-.58,0,32,.21,32,material(0x142538,.23,.36),false);
+const largeGround=box(world,0,-.58,0,34,.21,34,material(0x1a3048,.18,.51),false);
 largeGround.receiveShadow=true;
 for(const room of layout.rooms){
  const {id,x,z,w,d,color}=room;
@@ -124,7 +124,7 @@ for(const def of layout.walls){
 export function changeWall(id,kind){
  const entry=walls.get(id);
  for(const {o,w,h} of entry.panels){
-  if(o.material.userData.wallOverride)o.material.dispose();
+  if(o.material.userData.wallOverride){o.material.map?.dispose();o.material.dispose();}
   if(kind==='glass'){o.material=glass;continue;}
   const tex=wallTexture(kind).clone();tex.repeat.set(w/1.1,h/.75);
   o.material=new T.MeshStandardMaterial({map:tex,roughness:.82});
@@ -228,6 +228,13 @@ function furniture(){
  for(let i=0;i<5;i++)gem(world,2.75+Math.cos(i*1.3)*.123,.88,-1.35+Math.sin(i*1.3)*.12,.086,i===2?0xf0bd63:0xe29440,1);
 }
 furniture();
+for(const [x,z,w,d] of [[-5.12,2.05,.37,4.48],[-3.25,4.10,3.85,.38],[2.03,4.24,5.19,.29],[4.60,2.18,.22,4.37]]){
+ box(world,x,-.37,z,w,.16,d,0x41564a,false).receiveShadow=true;
+ for(let i=0;i<Math.round((w+d)*6);i++){
+  const blade=gem(world,x+(random()-.5)*w,-.254,z+(random()-.5)*d,.052,random()>.5?0x526b49:0x344e4b);
+  blade.scale.set(.67,.8+random()*1.15,.59);blade.rotation.z=(random()-.5)*.8;blade.castShadow=false;
+ }
+}
 function lantern(x,y,z){
  box(world,x,y,z,.15,.31,.13,ink);
  box(world,x,y,z+.073,.086,.21,.028,luminous(0xffb16a,1.55));
@@ -361,7 +368,7 @@ const rainStreaks=Array.from({length:260},()=>[random(),random(),.35+random(),ra
 function resize(){
  const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;
  const aspect=w/h;
- const viewHeight=Math.max(9.9,13.2/aspect);
+ const viewHeight=Math.max(10.45,14.25/aspect);
  camera.left=-viewHeight*aspect/2;camera.right=-camera.left;
  camera.top=viewHeight/2;camera.bottom=-camera.top;camera.near=.1;camera.far=60;
  camera.updateProjectionMatrix();renderer.setSize(w,h);
@@ -375,6 +382,16 @@ function screenPoint(event){
  return new T.Vector2((event.clientX-r.left)/r.width*2-1,-(event.clientY-r.top)/r.height*2+1);
 }
 export function pick(event,placement,kind){
+ if(placement&&catalog[kind].surface==='hang'){
+  const rect=canvas.getBoundingClientRect();
+  let nearest=null, distance=17;
+  for(const hook of layout.hooks){
+   const p=new T.Vector3(hook.x,hook.y+.03,hook.z).project(camera);
+   const d=Math.hypot(event.clientX-rect.left-(p.x/2+.5)*rect.width,event.clientY-rect.top-(.5-p.y/2)*rect.height);
+   if(d<distance){nearest=hook;distance=d;}
+  }
+  if(nearest)return nearest;
+ }
  caster.setFromCamera(screenPoint(event),camera);
  const hits=caster.intersectObjects(targets,true);
  for(const hit of hits){
@@ -415,11 +432,12 @@ export function previewItem(kind,point){
  ghost.visible=true;ghost.position.copy(guide.position);ghost.rotation.y=point.angle??0;
 }
 const labels=new Map();
-function badge(text,className){
- const div=document.createElement('span');div.textContent=text;div.className='map-label '+className;host.append(div);return div;
+function badge(text,className,action){
+ const div=document.createElement(action?'button':'span');
+ if(action){div.type='button';div.addEventListener('click',action);}div.textContent=text;div.className='map-label '+className;host.append(div);return div;
 }
-for(const room of layout.rooms)labels.set(room.id,badge(roomNames[room.id],'room-tag'));
-const hitLabel=badge('屋檐滴水','drip-tag');
+for(const room of layout.rooms)labels.set(room.id,badge(roomNames[room.id],'room-tag',()=>canvas.dispatchEvent(new CustomEvent('listen-room',{detail:room.id}))));
+const hitLabel=badge('屋檐滴水','drip-tag',()=>canvas.dispatchEvent(new CustomEvent('place-drip')));
 const placedLabel=badge('','item-tag');placedLabel.hidden=true;
 const scratch=new T.Vector3();
 function positionBadge(el,x,y,z){
@@ -464,14 +482,14 @@ export function animate(getState,onHit,onChime){
   splash.visible=rainAmount>.1&&clock-flashAt<.34;
   splash.position.y=floor+.035;splash.scale.setScalar(.3+(clock-flashAt)*4);
   dripMark.visible=rain||placing?.kind==='bucket';dripMark.material.opacity=placing?.kind==='bucket'?.90:.40;
-  hitLabel.hidden=!dripMark.visible;positionBadge(hitLabel,layout.drip.x,0,layout.drip.z);
+  hitLabel.hidden=!dripMark.visible;if(hitLabel.disabled===(placing?.kind==='bucket'))hitLabel.disabled=placing?.kind!=='bucket';positionBadge(hitLabel,layout.drip.x,0,layout.drip.z);
   spot.position.x=T.MathUtils.lerp(spot.position.x,listener.x,mix);
   spot.position.z=T.MathUtils.lerp(spot.position.z,listener.z,mix);
   ring.scale.setScalar(1+Math.sin(clock*3)*.075);
   for(const def of layout.rooms){
    const label=labels.get(def.id);
    label.classList.toggle('current',listener.room===def.id);
-   const offset={bed:[-.54,.85],living:[-.66,-.21],kitchen:[.02,.53],yard:[-.83,.77]}[def.id];
+   const offset={bed:[-.54,.85],living:[-.66,-.21],kitchen:[.48,-.19],yard:[-.83,.77]}[def.id];
    positionBadge(label,def.x+offset[0],.05,def.z+offset[1]);
   }
   const item=state.items.get(selected);
