@@ -243,13 +243,14 @@ for(const def of layout.walls){
  if(id!=='bed-out')box(root,0,h+.026,0,length,.055,.196,0x4e617e);
  const surfaces=root.children.filter(child=>child.isMesh);
  for(const surface of surfaces)surface.material=surface.material.clone();
- walls.set(id,{root,panels,surfaces,fade:1});
+ walls.set(id,{root,panels,surfaces,fade:1,color});
 }
 export function changeWall(id,kind){
  const entry=walls.get(id);
  for(const {o,w,h} of entry.panels){
   if(o.material.userData.wallOverride)o.material.map?.dispose();
   o.material.dispose();
+  if(!kind){o.material=material(entry.color).clone();continue;}
   if(kind==='glass'){o.material=glass.clone();o.material.userData.opacity=glass.opacity;continue;}
   const tex=wallTexture(kind).clone();tex.repeat.set(w/1.1,h/.75);
   o.material=new T.MeshStandardMaterial({map:tex,roughness:.82});

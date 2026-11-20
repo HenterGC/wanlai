@@ -11,7 +11,7 @@
 <label class="weather-select"><span>天气</span><select id="weather-select" aria-label="选择天气"></select></label>
 </div>
 <div id="scene"></div><div id="placement" hidden></div><div id="scene-notice" role="status" hidden></div>
-<div class="scene-foot"><span id="position">◉ 卧室</span><button id="stand" hidden>起身</button><button id="clock-readout" class="clock-weather" type="button" aria-label="设置时间" aria-haspopup="dialog"><b id="clock-value">22:30</b><span id="weather">雨夜</span></button></div>
+<div class="scene-foot"><span id="position">◉ 卧室</span><div class="scene-actions"><button id="stand" hidden>起身</button><button id="undo-layout" type="button" hidden>撤销</button></div><button id="clock-readout" class="clock-weather" type="button" aria-label="设置时间" aria-haspopup="dialog"><b id="clock-value">22:30</b><span id="weather">雨夜</span></button></div>
 </section>
 <aside>
 <section class="listen" aria-label="试听">
@@ -20,6 +20,7 @@
  <button id="collapse" aria-expanded="true" aria-controls="controls">收起面板</button>
 </div>
 <p>点地面行走。支持外放，戴耳机可体验方向。</p>
+<p id="save-warning" role="status" hidden></p>
 </section>
 <div id="controls">
 <div id="panel-tabs" role="tablist" aria-label="小屋控制">

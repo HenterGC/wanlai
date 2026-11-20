@@ -5,12 +5,20 @@ import {weatherProfiles} from './weather.js';
 import {createActivity,activityProfiles} from './activity.js';
 import {periods,presets,speeds,periodAt,formatTime,wrapMinutes} from './time.js';
 import {createWalker,createStreetLife,createSkyLife,createNeighborhoodLife,groundAt} from './walk.js';
+import {loadScene,storeScene} from './save-state.js';
 const $=(selector)=>document.querySelector(selector);
 const put=(tag,text)=>{const node=document.createElement(tag);if(text)node.textContent=text;return node;};
 const option=(value,name)=>new Option(name,value);
 const button=(text,handler)=>{const el=put('button',text);el.type='button';el.addEventListener('click',handler);return el;};
 const press=(el,on)=>el.setAttribute('aria-pressed',String(on));
-const items=new Map(layout.starting.map(item=>[item.id,{...item}]));
+const saveWarning=$('#save-warning');
+function warnSave(message){
+ saveWarning.textContent=message;saveWarning.hidden=false;
+}
+let saved=null;
+try{saved=loadScene();}
+catch{warnSave('无法读取本地布置，已载入默认小屋。');}
+const items=saved?.items??new Map(layout.starting.map(item=>[item.id,{...item}]));
 const walker=createWalker(walkTargets.bed),street=createStreetLife(),skyLife=createSkyLife(),neighborhood=createNeighborhoodLife();
 const streetWalker={id:'street-passer',kind:'passer',room:'yard',x:0,z:7.02,y:-.45,volume:.80,ambient:true};
 const streetTraffic=Object.fromEntries(Object.entries({cat:.72,dog:.65,carPass:1.5,bikePass:1.1,scooterPass:.98,vanPass:1.46}).map(([kind,volume])=>
@@ -20,11 +28,41 @@ const skyPlane={id:'sky-plane',kind:'plane',room:'yard',x:0,y:7,z:-7,volume:1.4,
 for(const item of [streetWalker,skyBird,skyPlane,...Object.values(streetTraffic)])items.set(item.id,item);
 let seatIntent=null,rest=null;
 const state={
- items,wallMaterials:new Map(),listener:walker.pose,passer:null,traffic:null,flight:null,snowCover:0,lightOverrides:new Map(),
+ wallMaterials:new Map(),listener:walker.pose,passer:null,traffic:null,flight:null,snowCover:0,lightOverrides:new Map(),
  opened:false,lights:{bed:true,living:true,kitchen:true,yard:true},time:'night',minute:presets.night,timeRunning:false,timeSpeed:120,weather:'rain',rain:true,audioPlaying:false,selected:null,placing:null,bucket:null,
+ ...saved,items,
 };
-let nextId=0,wall='bed-out',wallScope='all',candidate=null,noticeTimer;
+let nextId=[...items.keys()].reduce((max,id)=>id.startsWith('item-')?Math.max(max,Number(id.slice(5))):max,0),wall='bed-out',wallScope='all',candidate=null,noticeTimer;
 const note=(text='')=>{$('#status').textContent=text;};
+const undoButton=$('#undo-layout');
+let undoAction=null,saveTimer=0,hasSave=Boolean(saved);
+function saveNow(){
+ clearTimeout(saveTimer);saveTimer=0;
+ try{storeScene(state);saveWarning.hidden=true;hasSave=true;}
+ catch{warnSave('浏览器暂时无法保存。刷新前请保留这个页面。');}
+}
+function saveSoon(){
+ clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,180);
+}
+function saveOnExit(){
+ if(saveTimer||(hasSave&&state.timeRunning))saveNow();
+}
+window.addEventListener('pagehide',saveOnExit);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveOnExit();});
+function recordEdit(label,restore){
+ undoAction=restore;
+ undoButton.hidden=false;
+ undoButton.setAttribute('aria-label','撤销'+label);
+ saveNow();
+}
+undoButton.onclick=()=>{
+ if(!undoAction)return;
+ const restore=undoAction;
+ undoAction=null;undoButton.hidden=true;
+ stopPlacement();restore();
+ renderSources();renderEditor();renderLights();renderWalls();updateSound();replanWalk();
+ saveNow();note('已撤销上一步布置。');
+};
 const activities=createActivity();
 const showPlay=(playing,event)=>{
  state.audioPlaying=playing;
@@ -46,7 +84,7 @@ for(const [id,profile] of Object.entries(weatherProfiles)){
  }
  weatherGroups.get(profile.group).append(option(id,profile.name));
 }
-weatherSelect.onchange=()=>{state.weather=weatherSelect.value;updateWeather();};
+weatherSelect.onchange=()=>{state.weather=weatherSelect.value;updateWeather();saveNow();};
 for(const item of layout.walls)wallSelect.add(option(item.id,item.name));
 function targetedWalls(){
  if(wallScope==='single')return [wall];
@@ -60,11 +98,20 @@ function targetedWalls(){
 }
 for(const [id,[name,description]] of Object.entries(materials)){
  const el=button(name,()=>{
-  for(const target of targetedWalls()){
-   if(state.wallMaterials.get(target)===id)continue;
+  const previous=targetedWalls().filter(target=>state.wallMaterials.get(target)!==id)
+   .map(target=>[target,state.wallMaterials.get(target)]);
+  if(!previous.length)return;
+  for(const [target] of previous){
    state.wallMaterials.set(target,id);changeWall(target,id);
   }
   syncGlassRain();renderWalls();updateSound();
+  recordEdit('换墙材质',()=>{
+   for(const [target,material] of previous){
+    if(material)state.wallMaterials.set(target,material);else state.wallMaterials.delete(target);
+    changeWall(target,material);
+   }
+   syncGlassRain();
+  });
   note('已应用'+name+'墙。');
  });
  el.dataset.material=id;el.append(put('small',description));$('#materials').append(el);
@@ -162,7 +209,7 @@ play.onclick=async()=>{
 function toggleWindow(){
  if(state.placing)return;
  state.opened=!state.opened;
- updateSound();
+ updateSound();saveNow();
 }
 function updateWeather(){
  const profile=weatherProfiles[state.weather];
@@ -177,15 +224,15 @@ function updateWeather(){
 }
 const clockReadout=$('#clock-readout'),clockValue=$('#clock-value'),clockDialog=$('#clock-dialog');
 const clockInput=$('#clock-time'),speedSelect=$('#speed'),flowButton=$('#flow');
-let previousClockText='22:30';
+let previousClockText='';
 for(const speed of speeds)speedSelect.add(option(String(speed),speed+'×'));
 speedSelect.value=String(state.timeSpeed);
-speedSelect.onchange=()=>{state.timeSpeed=Number(speedSelect.value);};
-flowButton.onclick=()=>{
- state.timeRunning=!state.timeRunning;
+speedSelect.onchange=()=>{state.timeSpeed=Number(speedSelect.value);saveNow();};
+function renderTimeFlow(){
  press(flowButton,state.timeRunning);
  flowButton.textContent=state.timeRunning?'暂停时间流逝':'开始时间流逝';
-};
+}
+flowButton.onclick=()=>{state.timeRunning=!state.timeRunning;renderTimeFlow();saveNow();};
 function setClock(minute){
  state.minute=wrapMinutes(minute);
  const period=periodAt(state.minute);
@@ -201,9 +248,9 @@ function setClock(minute){
 clockInput.onchange=()=>{
  if(!clockInput.value)return;
  const [hour,minute]=clockInput.value.split(':').map(Number);
- setClock(hour*60+minute);
+ setClock(hour*60+minute);saveNow();
 };
-for(const el of document.querySelectorAll('button[data-time]'))el.onclick=()=>setClock(presets[el.dataset.time]);
+for(const el of document.querySelectorAll('button[data-time]'))el.onclick=()=>{setClock(presets[el.dataset.time]);saveNow();};
 clockReadout.onclick=()=>{
  clockInput.value=formatTime(state.minute);
  clockDialog.showModal();
@@ -242,7 +289,7 @@ function itemName(item){
  return catalog[item.kind].name+(siblings.length>1?' '+(siblings.indexOf(item)+1):'');
 }
 function toggleMute(item){
- item.muted=!item.muted;if(item.id==='windowRain')syncGlassRain();updateSound();renderSources();renderEditor();
+ item.muted=!item.muted;if(item.id==='windowRain')syncGlassRain();updateSound();renderSources();renderEditor();saveNow();
 }
 function renderSources(){
  const root=$('#sources');root.replaceChildren();
@@ -276,7 +323,8 @@ function renderEditor(){
   const track=audio.tracks.get(item.id);
   const caption=put('label','音量');const input=put('input');
   Object.assign(input,{type:'range',min:'0',max:'1',step:'.01',value:item.volume});
-  input.oninput=()=>{item.volume=Number(input.value);if(item.id==='windowRain')syncGlassRain();updateSound();};
+  input.oninput=()=>{item.volume=Number(input.value);if(item.id==='windowRain')syncGlassRain();updateSound();saveSoon();};
+  input.onchange=saveNow;
   caption.append(input);root.append(caption);
   const file=put('input');file.type='file';file.accept='audio/*,.wav,.mp3,.m4a,.ogg';
   const label=put('label','替换录音');
@@ -315,10 +363,23 @@ function renderEditor(){
  if(!virtual){
   const row=put('div');row.className='actions';
   row.append(button('移动',()=>startPlacement(item.kind,item.id)),
-   button('旋转',()=>{item.angle+=Math.PI/4;syncItem(item);updateSound();replanWalk();}),
+   button('旋转',()=>{
+    const angle=item.angle;
+    item.angle+=Math.PI/4;syncItem(item);updateSound();replanWalk();
+    recordEdit('旋转物品',()=>{item.angle=angle;syncItem(item);});
+   }),
    button('移除',()=>{
-    stopPlacement();items.delete(item.id);removeItem(item.id);audio.remove(item.id);
-    state.selected=null;renderSources();renderEditor();updateSound();renderLights();note('物品已移除。');
+    stopPlacement();
+    const clip=audio.captureClip(item.id),lightId='item-light-'+item.id;
+    const wasLit=state.lightOverrides.get(lightId);
+    discardItem(item.id);
+    renderSources();renderEditor();updateSound();renderLights();replanWalk();
+    recordEdit('移除物品',()=>{
+     items.set(item.id,item);syncItem(item);audio.add(item,clip);
+     if(wasLit!==undefined)state.lightOverrides.set(lightId,wasLit);
+     state.selected=item.id;
+    });
+    note('物品已移除。');
    }));
   root.append(row);
  }
@@ -373,6 +434,11 @@ function stopPlacement(){
  if(!state.placing)return;
  state.placing=null;candidate=null;placementError='';$('.stage').classList.remove('placing');previewItem('',null);$('#placement').hidden=true;
 }
+function discardItem(id){
+ items.delete(id);removeItem(id);audio.remove(id);
+ state.lightOverrides.delete('item-light-'+id);
+ if(state.selected===id)state.selected=null;
+}
 function place(event,point){
  const placing=state.placing;
  if(point)stagePlacement(point);else if(event)updatePreview(event);
@@ -383,10 +449,15 @@ function place(event,point){
   return;
  }
  const old=items.get(placing.id);
+ const previous=old&&{x:old.x,y:old.y,z:old.z,room:old.room,area:old.area,placeName:old.placeName,angle:old.angle};
  const entry=old??{id:'item-'+(++nextId),kind:placing.kind,muted:false,volume:placing.kind==='chime'?.42:.78,angle:0};
  Object.assign(entry,candidate);items.set(entry.id,entry);
  syncItem(entry);audio.add(entry);stopPlacement();updateSound();renderLights();replanWalk();
  selectItem(entry.id,'objects');
+ recordEdit(old?'移动物品':'放置物品',()=>{
+  if(previous){Object.assign(entry,previous);syncItem(entry);}
+  else discardItem(entry.id);
+ });
  const message=itemName(entry)+(state.bucket?.id===entry.id?'放在滴水点。等待下一滴雨。':'已放好。');
  note(message);
  if(matchMedia('(max-width: 820px)').matches){
@@ -410,12 +481,12 @@ function switchGroup(room,on){
 const allLights=button('',()=>{
  const on=Object.keys(state.lights).some(room=>!groupOn(room));
  for(const room of Object.keys(state.lights))switchGroup(room,on);
- renderLights();
+ renderLights();saveNow();
 });
 lightButtons.append(allLights);
 for(const room of ['living','kitchen','bed','yard']){
  const el=button(room==='yard'?'室外':roomNames[room],()=>{
-  switchGroup(room,!groupOn(room));renderLights();
+  switchGroup(room,!groupOn(room));renderLights();saveNow();
  });
  el.dataset.light=room;lightButtons.append(el);
 }
@@ -480,7 +551,7 @@ canvas.addEventListener('click',event=>{
  if(hit.rest){restAt(hit.rest);return;}
  if(hit.light){
   const zone=typeof hit.zone==='function'?hit.zone():hit.zone;
-  if(zone){state.lightOverrides.set(hit.light,!isLightOn(hit.light,zone));renderLights();}
+  if(zone){state.lightOverrides.set(hit.light,!isLightOn(hit.light,zone));renderLights();saveNow();}
   return;
  }
  if(hit.item){
@@ -502,7 +573,8 @@ function toggleControls(){
 }
 $('#collapse').onclick=toggleControls;
 for(const item of items.values())if(!item.ambient)syncItem(item);
-renderSources();updateWeather();renderEditor();
+for(const [id,material] of state.wallMaterials)changeWall(id,material);
+syncGlassRain();setClock(state.minute);renderTimeFlow();renderLights();updateWeather();renderEditor();
 let lastSound=0,lastLabel='',foot=1,wasMoving=false,sceneClock=0;
 const chimesNear=new Set();
 function footSurface(point){

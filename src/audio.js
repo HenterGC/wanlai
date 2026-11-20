@@ -43,7 +43,7 @@ export class SoundHouse{
    if(!this.running)throw Error('浏览器暂未启动音频，请再点一次。');
   }
  }
- add(item){
+ add(item,clip){
   if(!this.ctx||!catalog[item.kind].sound||this.tracks.has(item.id))return;
   const c=this.ctx,filter=c.createBiquadFilter();
   filter.type='lowpass';filter.Q.value=.48;
@@ -54,12 +54,12 @@ export class SoundHouse{
   if(stereo)filter.connect(stereo).connect(volume);else filter.connect(volume);
   volume.connect(this.master);
   const preset=respondsToRain(item.kind)?this.weather:null;
-  const buffer=this.defaultBuffer(item.kind,preset);
-  const track={kind:item.kind,filter,volume,ambience,stereo,buffer,start:0,end:buffer.duration,source:null,filename:null,preset};
+  const buffer=clip?.buffer??this.defaultBuffer(item.kind,preset);
+  const track={kind:item.kind,filter,volume,ambience,stereo,buffer,start:0,end:buffer.duration,source:null,filename:null,preset,...clip};
   this.tracks.set(item.id,track);
   if(!playsByEvent(item.kind))this.loop(track);
   const recording=recordings[item.kind];
-  if(recording){
+  if(recording&&!clip){
    if(item.kind==='tv')for(const p of Object.values(tvPrograms)){
     this.recording(p.path).then(buffer=>this.readyPrograms.set(p.path,buffer)).catch(()=>{});
    }
@@ -120,6 +120,12 @@ export class SoundHouse{
    was.fade.gain.setTargetAtTime(0,now,fadeTime);
    try{was.source.stop(now+fadeTime*5.6);}catch{}
   }
+ }
+ captureClip(id){
+  const track=this.tracks.get(id);
+  if(!track||(!track.filename&&!track.customSegment))return;
+  const {buffer,start,end,filename,defaultRecording,customSegment,preset}=track;
+  return {buffer,start,end,filename,defaultRecording,customSegment,preset};
  }
  remove(id){
   const track=this.tracks.get(id);if(!track)return;
