@@ -29,47 +29,52 @@ function addEvent(data,sr,at,duration,sample){
 }
 export const rainTextures={
  drizzle:{
-  seed:1511,band:[110,720,3200],wash:[.32,.17,.041],gap:[.056,.19],
-  pitch:[1720,3960],drop:[.051,.135],decay:[98,180],splash:0,
+  seed:1511,wash:[.004,.021,.038],gap:[.09,.25],drop:[.038,.10],
+  decay:[105,196],tone:[1200,4800],splash:0,glassGap:[.28,1.25],
  },
  rain:{
-  seed:771,band:[155,1540,6500],wash:[.67,.31,.20],gap:[.014,.072],
-  pitch:[750,3150],drop:[.044,.15],decay:[34,109],splash:.12,
+  seed:771,wash:[.024,.077,.102],gap:[.030,.084],drop:[.055,.15],
+  decay:[62,148],tone:[590,3900],splash:.24,glassGap:[.081,.47],
  },
  storm:{
-  seed:9923,band:[112,960,5900],wash:[1.14,.40,.19],gap:[.007,.029],
-  pitch:[460,1860],drop:[.075,.21],decay:[21,69],splash:.68,
+  seed:9923,wash:[.070,.135,.154],gap:[.009,.034],drop:[.078,.21],
+  decay:[43,111],tone:[340,3200],splash:.70,glassGap:[.031,.16],
  },
 };
+function rainDrop(out,sr,at,random,{level,decay,frequency,glass=false}){
+ const lowPass=coefficient(frequency*.31,sr),highPass=coefficient(frequency,sr);
+ let low=0,high=0;
+ addEvent(out,sr,at,.13,t=>{
+  const n=2*random()-1;
+  low+=lowPass*(n-low);high+=highPass*(n-high);
+  const impact=(high-low)+low*(glass?.23:.6);
+  const pane=glass?.22*sine(frequency*.52,t)*Math.exp(-t*decay*.75):0;
+  return level*(1-Math.exp(-t*1450))*(impact*1.68*Math.exp(-t*decay)+pane);
+ });
+}
 function rain(ctx,weather){
- const style=rainTextures[weather];
- return render(ctx,17,style.seed,(out,sr,random)=>{
-  let low=0,mid=0,top=0,slow=0;
-  const [a,b,c]=style.band.map(hz=>coefficient(hz,sr));
+ const style=rainTextures[weather],duration=23;
+ return render(ctx,duration,style.seed,(out,sr,random)=>{
+  let low=0,mid=0,top=0;
+  const [a,b,c]=[260,1780,7200].map(hz=>coefficient(hz,sr));
   const [bass,body,air]=style.wash;
+  const between=([min,max])=>min+(max-min)*random();
+  const sway=Array.from({length:9},()=>between(weather==='storm'?[.76,1.37]:[.90,1.13]));
+  sway[sway.length-1]=sway[0];
   for(let i=0;i<out.length;i++){
-   const n=random()*2-1,t=i/sr;
-   low+=a*(n-low);mid+=b*(n-mid);top+=c*(n-top);slow+=.0018*(n-slow);
-   const gust=weather==='storm'?.77+.29*sine(.19,t)+.11*sine(.47,t):.96+.052*sine(.13,t);
-   out[i]=gust*(low*bass+(mid-low)*body+(top-mid)*air+(weather==='storm'?.46*slow:0));
+   const n=random()*2-1;
+   low+=a*(n-low);mid+=b*(n-mid);top+=c*(n-top);
+   const position=Math.min(sway.length-1.001,i/out.length*(sway.length-1));
+   const index=Math.floor(position),f=position-index;
+   const gust=sway[index]+(sway[index+1]-sway[index])*f*f*(3-2*f);
+   out[i]=gust*(low*bass+(mid-low)*body+(top-mid)*air);
   }
-  const between=([low,high])=>low+(high-low)*random();
-  for(let at=.012;at<17;at+=between(style.gap)){
-   const strength=between(style.drop),pitch=between(style.pitch),decay=between(style.decay);
-   let grain=0;
-   addEvent(out,sr,at,.13,t=>{
-    grain+=.41*(2*random()-1-grain);
-    const tick=Math.sin(TAU*(pitch*t-pitch*t*t*2.25));
-    return strength*Math.min(1,t*2800)*Math.exp(-t*decay)*(.63*tick+.57*grain);
-   });
+  for(let at=.038;at<duration;at+=between(style.gap)){
+   const level=between(style.drop);
+   rainDrop(out,sr,at,random,{level,decay:between(style.decay),frequency:between(style.tone)});
    if(random()<style.splash){
-    let splash=0,airy=0;
-    const splashTime=at+.027+random()*.014;
-    addEvent(out,sr,splashTime,.21,t=>{
-     const n=2*random()-1;
-     splash+=.05*(n-splash);airy+=.35*(n-airy);
-     const ripple=.55+.38*sine(28,t);
-     return strength*Math.min(1,t*165)*Math.exp(-t*22)*ripple*(.48*(airy-splash)+.95*splash);
+    for(let i=0;i<3;i++)rainDrop(out,sr,at+.013+i*.016+random()*.018,random,{
+     level:level*(.46-i*.105),decay:51+i*22,frequency:310+random()*1280,
     });
    }
   }
@@ -79,7 +84,7 @@ function skillet(ctx){
  return render(ctx,15,1579,(out,sr,random)=>{
   let mid=0,low=0,top=0;
   const a=coefficient(380,sr),b=coefficient(1700,sr),c=coefficient(7100,sr);
-  const stirs=[2.4,5.9,9.6,11.8,13.3];
+  const stirs=[.9,2.8,5.4,7.7,9.6,11.8,13.3];
   for(let i=0;i<out.length;i++){
    const n=2*random()-1,t=i/sr;
    low+=a*(n-low);mid+=b*(n-mid);top+=c*(n-top);
@@ -198,14 +203,34 @@ function footsteps(ctx){
 }
 const steps={
  snow:[.31,240,740,49,24,.22,.32,.16,.07,85],
- carpet:[.18,186,570,95,39,.34,.21,.064,.04,109],
  grass:[.27,375,1740,67,26,.58,.21,.24,.16,83],
- wood:[.25,640,1930,121,27,1.20,.23,.075,.03,158],
  asphalt:[.24,790,3500,159,32,.83,.20,.16,.16,94],
  stone:[.23,1010,4900,253,39,1.03,.15,.14,.14,121],
  wet:[.31,665,4650,141,26,.81,.16,.26,.23,106],
 };
+const indoorShoes={
+ carpet:{duration:.17,low:175,upper:720,heel:.079,toe:.043,weight:.064,decay:42},
+ wood:{duration:.18,low:340,upper:2250,heel:.15,toe:.057,weight:.096,decay:32},
+ tile:{duration:.16,low:550,upper:3500,heel:.17,toe:.054,weight:.074,decay:43},
+};
+function indoorStep(ctx,surface,variation){
+ const p=indoorShoes[surface];
+ return render(ctx,p.duration,315+variation*137,(out,sr,random)=>{
+  const bottom=coefficient(p.low,sr),top=coefficient(p.upper,sr);
+  const toeDelay=.052+random()*.021;
+  let low=0,high=0;
+  for(let i=0;i<out.length;i++){
+   const t=i/sr,n=2*random()-1;
+   low+=bottom*(n-low);high+=top*(n-high);
+   const heel=(1-Math.exp(-t*(surface==='carpet'?165:410)))*Math.exp(-t*p.decay);
+   const toeTime=Math.max(0,t-toeDelay);
+   const toe=Math.min(1,toeTime*120)*Math.exp(-toeTime*57);
+   out[i]=heel*(low*p.weight+(high-low)*p.heel)+toe*p.toe*(.68*(high-low)+.32*low);
+  }
+ });
+}
 export function walkingStep(ctx,surface,variation){
+ if(Object.hasOwn(indoorShoes,surface))return indoorStep(ctx,surface,variation);
  const [duration,bass,texture,attack,decay,knock,body,edge,toeLevel,pitch]=steps[surface]??steps.stone;
  return render(ctx,duration,447+variation*61,(out,sr,random)=>{
   const smooth=coefficient(bass,sr),grit=coefficient(texture,sr);
@@ -233,25 +258,20 @@ function birdCall(ctx){
 }
 function glassRain(ctx,weather){
  const style=rainTextures[weather];
- const separation={drizzle:[.21,.73],rain:[.083,.36],storm:[.021,.14]}[weather];
- return render(ctx,12,1889+style.seed,(out,sr,random)=>{
-  for(let at=.025;at<12;at+=separation[0]+random()**1.48*separation[1]){
-   const pitch=style.pitch[0]+random()*(style.pitch[1]-style.pitch[0]);
-   const second=310+random()*690,level=(weather==='storm'?.065:.025)+style.drop[1]*1.75*random()**1.6;
-   const snap=style.decay[0]+random()*style.decay[1];
-   let glass=0;
-   addEvent(out,sr,at,.105,t=>{
-    const noise=2*random()-1;
-    glass+=.42*(noise-glass);
-    const attack=Math.min(1,t*2100);
-    const tap=.50*Math.sin(TAU*(pitch*t-pitch*t*t*2.3))*Math.exp(-t*snap);
-    const pane=.34*sine(second,t)*Math.exp(-t*(.57*snap));
-    return attack*level*(tap+pane+.65*(noise-glass)*Math.exp(-t*200));
+ const duration=19;
+ return render(ctx,duration,1889+style.seed,(out,sr,random)=>{
+  const [minimum,spread]=style.glassGap;
+  for(let at=.07;at<duration;at+=minimum+random()**.85*spread){
+   const frequency=870+random()*3150;
+   const level=(weather==='storm'?.079:.040)+random()**2*.10;
+   rainDrop(out,sr,at,random,{level,frequency,decay:92+random()*130,glass:true});
+   if(random()<style.splash*.47)rainDrop(out,sr,at+.018+random()*.052,random,{
+    level:level*.37,frequency:frequency*.72,decay:135,glass:true,
    });
-   if(random()<.10+style.splash*.56)addEvent(out,sr,at+.051,.053,t=>.021*sine(pitch*.84,t)*Math.min(1,t*2200)*Math.exp(-t*128));
   }
  },{loop:true});
 }
+
 function thunder(ctx){
  return render(ctx,4.6,7609,(out,sr,random)=>{
   let low=0,rumble=0,middle=0;

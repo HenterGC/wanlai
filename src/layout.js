@@ -16,6 +16,7 @@ export const itemCategories=[
  {id:'courtyard',name:'庭院',items:['bucket','plant','bench','bicycle']},
  {id:'living',name:'人物动物',items:['person','dog','cat','bird']},
 ];
+export const bedroomBed={x:2.50,z:2.18,w:1.58,d:2.38,angle:-Math.PI/2};
 export const layout={
  name:'雨庭小屋',
  outdoorGround:{id:'surroundings',name:'屋外空地',room:'yard',x:0,z:0,w:54,d:54,y:-.474},
@@ -79,5 +80,7 @@ export const streetPoint={id:'street',name:'街边',room:'yard',x:-.88,z:7.1,y:-
 export const restingSpots={
  chair:{label:'坐门口椅子',result:'坐着',approach:{x:-2.60,z:4.90,room:'yard'},x:-3.02,z:4.91,y:.015,angle:Math.PI*.15,posture:'sit'},
  sofa:{label:'坐沙发',result:'坐着',approach:{x:-1.23,z:-1.38,room:'living'},x:-2.07,z:-1.54,y:.10,angle:Math.PI,posture:'sit'},
- bed:{label:'躺床上',result:'躺着',approach:{x:.69,z:2.66,room:'bed'},x:2.56,z:2.42,y:.72,angle:-Math.PI*.39,posture:'lie'},
+ bed:{label:'躺床上',result:'躺着',approach:{x:.91,z:bedroomBed.z,room:'bed'},
+  x:bedroomBed.x+Math.sin(bedroomBed.angle)*.30,z:bedroomBed.z+Math.cos(bedroomBed.angle)*.30,
+  y:.83,angle:bedroomBed.angle,posture:'lie'},
 };

@@ -1,6 +1,9 @@
 <!doctype html>
-<html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111d2b"><title>声音小屋 · 雨庭小屋</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%23152433%27/%3E%3Cpath d=%27M13 33h6m7-10v20m7-26v30m8-24v20m8-10h4%27 stroke=%27%2379e5d9%27 stroke-width=%274%27 stroke-linecap=%27round%27/%3E%3C/svg%3E"><link rel="stylesheet" href="./src/style.css">
-<header><span class="wave" aria-hidden="true">▂▅█▆▂</span><strong>声音小屋</strong><span class="edition">雨庭小屋</span></header>
+<html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111d2b"><title>万籁 · 雨庭小屋</title><link rel="icon" type="image/png" href="./src/mark.png"><link rel="stylesheet" href="./src/style.css">
+<header>
+ <div class="brand"><img src="./src/mark.png" width="36" height="36" alt=""><strong>万籁</strong></div>
+ <span class="edition">雨庭小屋</span>
+</header>
 <main>
 <section class="stage" aria-label="雨庭小屋场景">
 <div class="atmosphere">
@@ -8,14 +11,15 @@
 <label class="weather-select"><span>天气</span><select id="weather-select" aria-label="选择天气"></select></label>
 </div>
 <div id="scene"></div><div id="placement" hidden></div><div id="scene-notice" role="status" hidden></div>
-<div class="scene-foot"><span id="position">◉ 卧室</span><button id="stand" hidden>起身</button><span class="clock-weather"><button id="clock-readout" type="button" aria-label="设置时间">22:30</button><span id="weather">雨夜</span></span></div>
+<div class="scene-foot"><span id="position">◉ 卧室</span><button id="stand" hidden>起身</button><button id="clock-readout" class="clock-weather" type="button" aria-label="设置时间" aria-haspopup="dialog"><b id="clock-value">22:30</b><span id="weather">雨夜</span></button></div>
 </section>
 <aside>
-<section class="listen"><div class="section-title">听音点 <button id="collapse" aria-expanded="true">收起面板</button></div>
-<select id="room" aria-label="选择听音房间"></select>
-<button id="play">▶　开始试听</button>
+<section class="listen" aria-label="试听">
+<div class="listen-actions">
+ <button id="play">▶　开始试听</button>
+ <button id="collapse" aria-expanded="true" aria-controls="controls">收起面板</button>
+</div>
 <p>点地面行走。支持外放，戴耳机可体验方向。</p>
-<button id="window" class="wide" aria-pressed="false"><span>卧室外窗</span><b>关闭</b></button>
 </section>
 <div id="controls">
 <div id="panel-tabs" role="tablist" aria-label="小屋控制">
@@ -31,11 +35,6 @@
  <div id="library"><div id="category-tabs" class="seg" aria-label="物品分类"></div><div id="items"></div></div>
 </section>
 <section id="panel-environment" class="control-panel" role="tabpanel" aria-labelledby="tab-environment" hidden>
-<details id="clock-controls"><summary>时间</summary><div class="time-controls">
-<button id="flow" aria-pressed="false">开始时间流逝</button>
-<label>流逝速度 <select id="speed"></select></label>
-<label>设定时刻 <input id="clock-time" type="time" value="22:30"></label>
-</div></details>
 <details id="lights"><summary>灯光</summary><div id="light-buttons"></div></details>
 <details id="walls"><summary>墙面材质</summary><div class="wall-controls">
 <select id="wall-scope" aria-label="换墙范围"><option value="all">整屋</option><option value="room">当前听音房间</option><option value="single">单面墙</option></select>
@@ -51,4 +50,15 @@
 </div>
 </aside>
 </main>
+<dialog id="clock-dialog" aria-labelledby="clock-title">
+ <form method="dialog" class="clock-card">
+  <h2 id="clock-title">时间设置</h2>
+  <div class="time-controls">
+   <label>设定时刻 <input id="clock-time" type="time" value="22:30"></label>
+   <label>流逝速度 <select id="speed"></select></label>
+   <button id="flow" type="button" aria-pressed="false">开始时间流逝</button>
+  </div>
+  <button class="clock-done" autofocus>完成</button>
+ </form>
+</dialog>
 <script type="module" src="./src/main.js"></script></html>

@@ -1,4 +1,4 @@
-import {layout,passages} from './layout.js';
+import {bedroomBed,layout,passages} from './layout.js';
 
 const spacing=.20, body=.145;
 const roomAt=(x,z)=>layout.rooms.find(r=>Math.abs(x-r.x)<=r.w/2&&Math.abs(z-r.z)<=r.d/2)?.id;
@@ -11,7 +11,7 @@ const furniture=[
  {x:4.04,z:-3.38,w:.86,d:.91},
  {x:3.37,z:.49,w:1.14,d:.57},
  {x:-4.36,z:1.14,w:.89,d:1.20},
- {x:2.53,z:2.41,w:1.56,d:2.30,angle:-Math.PI*.39},
+ bedroomBed,
  {x:-3.02,z:4.91,w:.50,d:.52,angle:Math.PI*.15},
 ];
 function blocks(x,z,r){
@@ -43,7 +43,7 @@ export function groundAt(x,z){
  if(room){
   const onRug=(room==='bed'&&Math.abs(x-1.26)<1.045&&Math.abs(z-2.35)<1.205)||
    (room==='living'&&Math.abs(x+2.64)<1.465&&Math.abs(z+1.99)<1.175);
-  return {x,z,y:0,room,placeName:null,surface:onRug?'carpet':room==='living'?'wood':'stone'};
+  return {x,z,y:0,room,placeName:null,surface:onRug?'carpet':room==='living'?'wood':room==='kitchen'?'tile':'stone'};
  }
  const area=layout.outdoorAreas.find(r=>inside(x,z,r));
  const onStreet=z>6.45&&z<10.75;
@@ -126,9 +126,10 @@ export function findWalk(start,goal,items=[]){
 }
 
 export function createWalker(start){
+ const strideLength=.53, stridePhase=Math.PI/strideLength;
  let position=groundAt(start.x,start.z),route=[],stride=0,alternate=1;
  const controller={
-  pose:{...position,angle:Math.PI*.19,moving:false,phase:0,target:null},
+  pose:{...position,angle:Math.PI*.19,moving:false,phase:-Math.PI/2,target:null},
   go(destination,items){
    route=findWalk(position,destination,items);
    controller.pose.target=route.at(-1)??null;
@@ -136,7 +137,7 @@ export function createWalker(start){
   },
   tick(dt,onStep){
    if(!route.length){controller.pose.moving=false;return false;}
-   let remaining=dt*1.82;
+   let remaining=dt*(position.room==='yard'?1.68:1.43);
    while(route.length&&remaining>0){
     const next=route[0],dx=next.x-position.x,dz=next.z-position.z,length=Math.hypot(dx,dz);
     const travel=Math.min(length,remaining);
@@ -145,16 +146,18 @@ export function createWalker(start){
      position=groundAt(position.x+dx*travel/length,position.z+dz*travel/length);
      Object.assign(controller.pose,position,{angle});
      stride+=travel;remaining-=travel;
-     controller.pose.phase+=travel*10.6;
-     if(stride>=.37){
-      stride-=.37;alternate*=-1;
-      onStep(position,angle,alternate);
+     controller.pose.phase+=travel*stridePhase;
+     while(stride>=strideLength){
+      stride-=strideLength;alternate*=-1;
+      onStep(groundAt(position.x-Math.sin(angle)*stride,position.z-Math.cos(angle)*stride),angle,alternate);
      }
     }
     if(travel>=length-1e-6)route.shift();
    }
    controller.pose.moving=route.length>0;
-   if(!route.length){controller.pose.target=null;stride=0;}
+   if(!route.length){
+    controller.pose.target=null;controller.pose.phase=-Math.PI/2;stride=0;alternate=1;
+   }
    return true;
   },
  };

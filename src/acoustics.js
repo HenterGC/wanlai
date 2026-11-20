@@ -65,6 +65,7 @@ export function acoustics(item,listener,{opened,wallMaterials,rain,time,weather,
  const sameRoom=item.room===listener.room;
  const position=item.motionPosition??item;
  const path=soundPath(position,item.room,listener,opened,wallMaterials);
+ if(item.kind==='rain')return outdoorRain(item,listener,opened,wallMaterials,rain,path);
  const dx=position.x-listener.x,dz=position.z-listener.z;
  const planarDistance=Math.hypot(dx,dz);
  const distance=Math.hypot(planarDistance,((item.y??0)-((listener.y??0)+(listener.earHeight??.82)))*.55)+path.routeExtra;
@@ -80,8 +81,7 @@ export function acoustics(item,listener,{opened,wallMaterials,rain,time,weather,
  const screenX=.835*earX-.55*earZ;
  const pan=clamp(screenX/(1.25+Math.hypot(earX,earZ)*.58)*.9,-.83,.83);
  let environment=item.presence??1;
- if(item.kind==='rain')environment=rain?1:0;
- if(item.kind==='windowRain')environment=rain?(!item.glassWall&&opened?.15:1):0;
+ if(item.kind==='windowRain')environment=rain?(!item.glassWall&&opened?.24:1):0;
  if(item.kind==='thunder')environment=weather==='storm'?1:0;
  if(item.room==='yard')environment*=1-muffling*.73;
  if(item.kind==='bird'&&weather==='storm')environment=.32;
@@ -91,6 +91,23 @@ export function acoustics(item,listener,{opened,wallMaterials,rain,time,weather,
  const room=roomAcoustics[listener.room];
  const indirect=level*room.level*(listener.room==='yard'?1-.86*snowCover:1)*(sameRoom?1:.44)*(.10+.29*distance/(distance+2))/(1+.11*distance);
  return {gain:direct,cutoff,pan,indirect};
+}
+
+function outdoorRain(item,listener,opened,wallMaterials,rain,path){
+ // The rain falls across the whole yard. Indoors its clearest entrance is a nearby opening.
+ const distance=Math.hypot(listener.x-windowPoint.x,listener.z-windowPoint.z);
+ let exposure=1,cutoff=14500,pan=0;
+ if(listener.room==='bed'){
+  const glass=wallMaterials.get('bed-out')==='glass';
+  exposure=opened?.60/(1+.15*distance):glass?.20:.13;
+  cutoff=opened?8600/(1+.12*distance):glass?2200:1050;
+  pan=clamp((.835*(windowPoint.x-listener.x)-.55*(windowPoint.z-listener.z))*.10,-.27,.27);
+ }else if(listener.room!=='yard'){
+  exposure=clamp(path.transmission*.61,.12,.43);
+  cutoff=clamp(path.cutoff*.82,850,6500);
+ }
+ const gain=rain&&!item.muted?item.volume*exposure:0;
+ return {gain,cutoff,pan,indirect:listener.room==='yard'?0:gain*.055};
 }
 
 export function roomImpulse(ctx,profile,seed){

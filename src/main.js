@@ -37,7 +37,7 @@ const materials={brick:['砖','厚重偏闷'],wood:['木','更通透'],glass:['�
 
 const surfaceText={floorOrTable:'点击空地或桌面摆放',outdoor:'点击任一室外空地摆放',floor:'点击空地摆放',table:'点击任一桌面或台面摆放',hang:'点击屋檐、窗框或墙上的金色挂钩'};
 const sounds=['tv','pan','chime','rain','windowRain','air'];
-const roomSelect=$('#room'),wallSelect=$('#wall'),scopeSelect=$('#wall-scope'),weatherSelect=$('#weather-select');
+const wallSelect=$('#wall'),scopeSelect=$('#wall-scope'),weatherSelect=$('#weather-select');
 const weatherGroups=new Map();
 for(const [id,profile] of Object.entries(weatherProfiles)){
  if(!weatherGroups.has(profile.group)){
@@ -46,7 +46,6 @@ for(const [id,profile] of Object.entries(weatherProfiles)){
  weatherGroups.get(profile.group).append(option(id,profile.name));
 }
 weatherSelect.onchange=()=>{state.weather=weatherSelect.value;updateWeather();};
-for(const [id,name] of Object.entries(roomNames))roomSelect.add(option(id,name));
 for(const item of layout.walls)wallSelect.add(option(item.id,item.name));
 function targetedWalls(){
  if(wallScope==='single')return [wall];
@@ -93,7 +92,7 @@ function syncGlassRain(){
    continue;
   }
   const item=items.get(id)??{id,kind:'windowRain',glassWall:wall.id,room,x:wall.x,z:wall.z,y:Math.max(.24,wall.h*.63)};
-  item.volume=windowTrack.volume*.78/Math.max(1,wallCount**.28);item.muted=windowTrack.muted;
+  item.volume=windowTrack.volume*.66/Math.max(1,Math.sqrt(wallCount));item.muted=windowTrack.muted;
   items.set(id,item);audio.add(item);
  }
 }
@@ -149,9 +148,8 @@ function replanWalk(){
 }
 function renderListener(){
  const name=state.listener.placeName??roomNames[state.listener.room];
- roomSelect.value=state.listener.room;$('#position').textContent='◉ '+name+(state.listener.restLabel?' · '+state.listener.restLabel:'');
+ $('#position').textContent='◉ '+name+(state.listener.restLabel?' · '+state.listener.restLabel:'');
 }
-roomSelect.onchange=()=>setListener(roomSelect.value);
 renderListener();
 const play=$('#play');
 play.onclick=async()=>{
@@ -162,11 +160,9 @@ play.onclick=async()=>{
 };
 function toggleWindow(){
  if(state.placing)return;
- state.opened=!state.opened;press($('#window'),state.opened);
- $('#window b').textContent=state.opened?'已打开':'关闭';
+ state.opened=!state.opened;
  updateSound();
 }
-$('#window').onclick=toggleWindow;
 function updateWeather(){
  const profile=weatherProfiles[state.weather];
  state.rain=Boolean(profile.rain);
@@ -178,7 +174,8 @@ function updateWeather(){
  renderSources();
  updateSound();
 }
-const clockReadout=$('#clock-readout'),clockInput=$('#clock-time'),speedSelect=$('#speed'),flowButton=$('#flow');
+const clockReadout=$('#clock-readout'),clockValue=$('#clock-value'),clockDialog=$('#clock-dialog');
+const clockInput=$('#clock-time'),speedSelect=$('#speed'),flowButton=$('#flow');
 let previousClockText='22:30';
 for(const speed of speeds)speedSelect.add(option(String(speed),speed+'×'));
 speedSelect.value=String(state.timeSpeed);
@@ -196,7 +193,7 @@ function setClock(minute){
  }
  const text=formatTime(state.minute);
  if(text!==previousClockText){
-  previousClockText=text;clockReadout.textContent=text;
+  previousClockText=text;clockValue.textContent=text;
   if(document.activeElement!==clockInput)clockInput.value=text;
  }
 }
@@ -207,10 +204,12 @@ clockInput.onchange=()=>{
 };
 for(const el of document.querySelectorAll('button[data-time]'))el.onclick=()=>setClock(presets[el.dataset.time]);
 clockReadout.onclick=()=>{
- if($('#controls').hidden)toggleControls();
- showPanel('environment');$('#clock-controls').open=true;
- if(matchMedia('(max-width: 820px)').matches)$('#clock-controls').scrollIntoView({block:'nearest',behavior:'smooth'});
- clockInput.focus({preventScroll:true});
+ clockInput.value=formatTime(state.minute);
+ clockDialog.showModal();
+};
+clockDialog.onclick=event=>{
+ // Clicks inside the form are handled by its own controls.
+ if(event.target===clockDialog)clockDialog.close();
 };
 const edit=$('#edit');
 const tabs=Array.from($('#panel-tabs').children);
@@ -431,8 +430,9 @@ canvas.addEventListener('pointerdown',event=>{if(state.placing)updatePreview(eve
 canvas.addEventListener('pointerleave',()=>{highlightInteraction(null);if(state.placing)previewItem('',null);});
 async function cook(item){
  if(!audio.running&&!play.disabled)await play.onclick();
- item.activity={at:sceneClock,duration:1.65};
- audio.hit(item.id,.94,{duration:1.44,randomStart:true,rateSpread:.025});
+ if(item.activity&&sceneClock<item.activity.at+item.activity.duration)return;
+ const duration=audio.hit(item.id,.98,{duration:9.2,rateSpread:0});
+ if(duration)item.activity={at:sceneClock,duration};
 }
 canvas.addEventListener('click',event=>{
  if(state.placing){place(event);return;}
@@ -479,7 +479,7 @@ animate(()=>state,id=>audio.hit(id,.88),(dt,now)=>{
  state.snowCover+=(nextSnow-state.snowCover)*(1-Math.exp(-dt*.64));
  const walked=walker.tick(dt,(point,angle,side)=>{
   const surface=footSurface(point);
-  audio.footstep(surface);
+  audio.footstep(surface,false,side);
   if(surface==='snow')addFootprint(point,angle,side,now);
  });
  const moved=updateRest(dt)||walked;

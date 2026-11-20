@@ -88,7 +88,7 @@ export class SoundHouse{
    track.buffer=this.defaultBuffer(track.kind,weather);
    track.preset=weather;
    if(!track.customSegment)track.end=track.buffer.duration;
-   if(track.kind==='rain')this.loop(track,.22);
+   this.loop(track,.26);
   }
  }
  recording(path){
@@ -111,7 +111,9 @@ export class SoundHouse{
   const was=track.source,fade=c.createGain(),source=c.createBufferSource();
   source.buffer=track.buffer;source.loop=true;source.loopStart=track.start;source.loopEnd=track.end;
   fade.gain.value=0;source.connect(fade).connect(track.filter);
-  source.start(now,track.start);fade.gain.setTargetAtTime(1,now,fadeTime);
+  const start=respondsToRain(track.kind)&&!track.filename&&!track.customSegment
+   ?track.start+Math.random()*(track.end-track.start):track.start;
+  source.start(now,start);fade.gain.setTargetAtTime(1,now,fadeTime);
   track.source={source,fade};
   source.onended=()=>{source.disconnect();fade.disconnect();};
   if(was){
@@ -185,8 +187,9 @@ export class SoundHouse{
   s.connect(g).connect(track.filter);
   s.start(startTime,offset,length);
   s.onended=()=>{s.disconnect();g.disconnect();};
+  return length/rate;
  }
- footstep(surface,passer=false){
+ footstep(surface,passer=false,side=0){
   if(!this.running)return;
   const ctx=this.ctx,t=passer?this.tracks.get('street-passer'):null;
   if(passer&&!t)return;
@@ -195,9 +198,14 @@ export class SoundHouse{
   if(!this.defaults.has(key))this.defaults.set(key,walkingStep(ctx,surface,variant));
   const step=ctx.createBufferSource(),level=ctx.createGain();
   step.buffer=this.defaults.get(key);
-  level.gain.value=(passer?.73:.25)*(surface==='snow'?.72:1);
-  step.connect(level).connect(t?.filter??this.master);
-  step.onended=()=>{step.disconnect();level.disconnect();};step.start();
+  const soft=surface==='carpet'||surface==='wood'||surface==='tile';
+  level.gain.value=(passer?.73:soft?.42:.23)*(surface==='snow'?.72:1)*(.91+Math.random()*.17);
+  const stereo=!passer&&ctx.createStereoPanner?.();
+  if(stereo){
+   stereo.pan.value=side*.08;
+   step.connect(level).connect(stereo).connect(this.master);
+  }else step.connect(level).connect(t?.filter??this.master);
+  step.onended=()=>{step.disconnect();level.disconnect();if(stereo)stereo.disconnect();};step.start();
  }
  update(state){
   this.sceneWeather=state.weather;

@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {layout,catalog,roomNames,streetPoint,restingSpots} from './layout.js';
+import {layout,catalog,roomNames,streetPoint,restingSpots,bedroomBed} from './layout.js';
 import {weatherProfiles} from './weather.js';
 import {lightingAt} from './time.js';
 import {groundAt} from './walk.js';
@@ -337,7 +337,7 @@ function furniture(){
    box(shelves,-.28+i*.115,.50+l*.49+h/2,.018,.093,h,.19,[0xa26d5b,0x638389,0xb59c79,0x6e6279][(i+l)%4]);
   }
  }
- const bed=group(world,2.53,0,2.41);bed.userData={rest:'bed'};targets.push(bed);bed.rotation.y=-Math.PI*.39;
+ const bed=group(world,bedroomBed.x,0,bedroomBed.z);bed.userData={rest:'bed'};targets.push(bed);bed.rotation.y=bedroomBed.angle;
  box(bed,0,.18,0,1.53,.29,2.29,oak);box(bed,0,.38,0,1.51,.23,2.2,cloth(linen));
  box(bed,0,.48,-1.13,1.58,.89,.12,honey);
  box(bed,0,.55,.27,1.56,.18,1.43,cloth(0x6c897a));
@@ -350,9 +350,8 @@ function furniture(){
  for(let i=0;i<4;i++)box(bed,0,.653,.48+i*.10,1.50,.008,.016,0x9aab99);
  box(bed,0,.40,.93,1.58,.37,.11,0x65796d);
  box(bed,0,.652,-.32,1.57,.038,.22,0xadb09a);
- for(const x of [-.37,.37]){
-  const pillow=gem(bed,x,.57,-.74,.46,0xd9c8ac,1);pillow.scale.set(.82,.27,.62);
- }
+ const pillow=gem(bed,0,.58,-.76,.46,0xd9c8ac,1);
+ pillow.scale.set(1.25,.25,.65);
  const dresser=group(world,3.365,0,.49);
  box(dresser,0,.305,0,1.04,.56,.49,0x815036);
  box(dresser,0,.622,0,1.12,.061,.56,0xb98250);
@@ -817,6 +816,8 @@ function makeTraveler(){
  root.userData.actor={head:hood,arms,legs};return root;
 }
 const traveler=makeTraveler();
+// Turn around the vertical axis before reclining along the bed's length.
+traveler.rotation.order='YXZ';
 const passerModels=Array.from({length:3},(_,index)=>{
  const root=group(world);createPerson(root,index);root.scale.setScalar([.87,.78,.93][index]);root.visible=false;
  if(index!==1){

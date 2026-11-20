@@ -1,7 +1,6 @@
 // Times are sampled independently for each item. Pausing freezes the event clock.
 export const activityProfiles={
  speaker:{first:[1.6,4.6],gap:[5,12],duration:[7,13],strength:[.76,.97],randomStart:true,rateSpread:0},
- windowRain:{first:[.25,1.6],gap:[1.1,4.5],duration:[2.8,5.2],strength:[.63,.98],randomStart:true},
  cat:{first:[3.1,7],gap:[12,23],duration:[.75,1.18],strength:[.56,.78]},
  tv:{first:[1.8,3.8],gap:[5,13],duration:[5,10],strength:[.72,.94],randomStart:true,rateSpread:0},
  radio:{first:[2.0,5.1],gap:[5.5,13],duration:[5,9.5],strength:[.72,.95],randomStart:true,rateSpread:.007},
@@ -19,7 +18,7 @@ export function createActivity(random=Math.random){
   for(const item of state.items.values()){
    const profile=activityProfiles[item.kind];
    if(!profile||item.ambient)continue;
-   if((item.kind==='thunder'&&state.weather!=='storm')||(item.kind==='windowRain'&&!state.rain)){slots.delete(item.id);continue;}
+   if(item.kind==='thunder'&&state.weather!=='storm'){slots.delete(item.id);continue;}
    let at=slots.get(item.id);
    if(at===undefined){at=time+between(profile.first);slots.set(item.id,at);}
    if(time<at)continue;
