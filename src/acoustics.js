@@ -1,4 +1,4 @@
-import {connections,passages} from './layout.js';
+import {connections,isApartment,layout,outdoorRoom,passages} from './layout.js';
 const materials={
  brick:{gain:.81,cutoff:.73},wood:{gain:1.59,cutoff:2.18},glass:{gain:1.19,cutoff:3.64},
 };
@@ -8,12 +8,14 @@ export const roomAcoustics={
  bed:{tail:.19,decay:5.8,absorption:1200,reflections:[.013,.028,.046],level:.34},
  living:{tail:.37,decay:4.8,absorption:2200,reflections:[.021,.040,.066],level:.54},
  kitchen:{tail:.43,decay:4.1,absorption:4300,reflections:[.012,.025,.051],level:.73},
+ ...(isApartment?{hall:{tail:.54,decay:3.9,absorption:2400,reflections:[.017,.041,.085],level:.76},
+  balcony:{tail:.19,decay:5.5,absorption:3800,reflections:[.026,.054],level:.26}}:{}),
  yard:{tail:.16,decay:6.5,absorption:2500,reflections:[.044,.083],level:.16},
 };
 const lerp=(a,b,w)=>a+(b-a)*w;
 const windowPoint={x:4.5,z:1.85};
 const doorwayRoutes=new Map();
-for(const origin of ['living','kitchen','bed','yard']){
+for(const origin of Object.keys(roomAcoustics)){
  const pending=[[origin,[]]],visited=new Set([origin]);
  while(pending.length){
   const [room,route]=pending.shift();
@@ -26,7 +28,7 @@ for(const origin of ['living','kitchen','bed','yard']){
  }
 }
 function transmissionFor(source,from,to,listener,opened,wallMaterials){
- if(from===to)return {transmission:1,cutoff:18000,x:source.x,z:source.z,routeExtra:0};
+ if(from===to||(isApartment&&outdoorRoom(from)&&outdoorRoom(to)))return {transmission:1,cutoff:18000,x:source.x,z:source.z,routeExtra:0};
  const route=doorwayRoutes.get(to+':'+from)??[];
  const edge=connections.find(([a,b])=>(a===from&&b===to)||(a===to&&b===from));
  const [,,wall,loss=.22,hz=850]=edge??[];
@@ -42,17 +44,20 @@ function transmissionFor(source,from,to,listener,opened,wallMaterials){
   x:lerp(source.x,door?.x??source.x,.81),z:lerp(source.z,door?.z??source.z,.81),
   routeExtra:route.length>1?.62*(route.length-1):0,
  };
- if(wall==='bed-out'&&opened){
+ if(isApartment&&!opened&&route.includes(layout.door)){
+  result.transmission*=.36;result.cutoff=Math.min(result.cutoff,1250);
+ }
+ if(!isApartment&&wall==='bed-out'&&opened){
   const d=Math.hypot(listener.x-windowPoint.x,listener.z-windowPoint.z);
   result={transmission:.89/(1+.067*d),cutoff:9800/(1+.081*d),x:lerp(source.x,windowPoint.x,.71),z:lerp(source.z,windowPoint.z,.71),routeExtra:.24};
  }
  return result;
 }
-export function listenerSpaces(listener){
+export function listenerSpaces(listener,opened=true){
  const {room,x,z}=listener;
  let neighbor,weight=0;
  for(const door of passages){
-  if(!door.rooms.includes(room))continue;
+  if(!door.rooms.includes(room)||(isApartment&&door===layout.door&&!opened))continue;
   const cross=Math.abs(door.axis==='z'?x-door.x:z-door.z);
   const distance=Math.abs(door.axis==='z'?z-door.z:x-door.x);
   const depth=.84,half=door.width/2;
@@ -72,7 +77,7 @@ function soundPath(source,from,listener,opened,materials,spaces){
  const other=transmissionFor(source,from,second[0],listener,opened,materials);
  return Object.fromEntries(Object.keys(path).map(key=>[key,lerp(path[key],other[key],second[1])]));
 }
-export function acoustics(item,listener,{opened,wallMaterials,rain,time,weather,snowCover=0},spaces=listenerSpaces(listener)){
+export function acoustics(item,listener,{opened,wallMaterials,rain,time,weather,snowCover=0},spaces=listenerSpaces(listener,opened)){
  const position=item.motionPosition??item;
  if(item.kind==='rain'){
   const levels={gain:0,pan:0,cutoff:0,indirect:0};
@@ -92,22 +97,22 @@ export function acoustics(item,listener,{opened,wallMaterials,rain,time,weather,
  const angle=item.angle??0;
  const facing=planarDistance>.01?(-dx*Math.sin(angle)-dz*Math.cos(angle))/planarDistance:1;
  const offAxis=(directionality[item.kind]??0)*(1-facing)/2;
- const outsideShare=item.room==='yard'?1:spaces.find(([room])=>room==='yard')?.[1]??0;
+ const outsideShare=outdoorRoom(item.room)?1:spaces.find(([room])=>outdoorRoom(room))?.[1]??0;
  const muffling=outsideShare*snowCover*(.15+.48*clamp(planarDistance/8,0,1));
  const cutoff=Math.min(path.cutoff,distanceCutoff)*(1-offAxis*.6)*(1-muffling);
  const earX=path.x-listener.x,earZ=path.z-listener.z;
- const screenX=.835*earX-.55*earZ;
+ const screenX=isApartment?.93*earX+.37*earZ:.835*earX-.55*earZ;
  const pan=clamp(screenX/(1.25+Math.hypot(earX,earZ)*.58)*.9,-.83,.83);
  let environment=item.presence??1;
  if(item.kind==='windowRain')environment=rain?(!item.glassWall&&opened?.24:1):0;
  if(item.kind==='thunder')environment=weather==='storm'?1:0;
- if(item.room==='yard')environment*=1-muffling*.73;
+ if(outdoorRoom(item.room))environment*=1-muffling*.73;
  if(item.kind==='bird'&&weather==='storm')environment=.32;
  if(item.kind==='air')environment={night:.32,dusk:.68,morning:1,day:.80}[time]*(rain?.44:1)*(weather==='windy'?2.9:1);
  const level=item.muted?0:item.volume*path.transmission*environment*(1-offAxis*.55);
  const direct=level*distanceFalloff;
  const roomMix=spaces.reduce((sum,[room,weight])=>sum+weight*roomAcoustics[room].level*
-  (room==='yard'?1-.86*snowCover:1)*(item.room===room?1:.44),0);
+  (outdoorRoom(room)?1-.86*snowCover:1)*(item.room===room?1:.44),0);
  const indirect=level*roomMix*(.10+.29*distance/(distance+2))/(1+.11*distance);
  return {gain:direct,cutoff,pan,indirect};
 }
@@ -116,7 +121,19 @@ function outdoorRain(item,listener,opened,wallMaterials,rain,path){
  // The rain falls across the whole yard. Indoors its clearest entrance is a nearby opening.
  const distance=Math.hypot(listener.x-windowPoint.x,listener.z-windowPoint.z);
  let exposure=1,cutoff=14500,pan=0;
- if(listener.room==='bed'){
+ if(isApartment){
+  if(!outdoorRoom(listener.room)){
+   exposure=clamp(path.transmission*.62,.040,.66);
+   cutoff=clamp(path.cutoff*.83,680,7800);
+   if(listener.room==='hall'){
+    const dx=layout.door.x-listener.x,dz=layout.door.z-listener.z;
+    const d=Math.hypot(dx,dz);
+    exposure=opened?.60/(1+.20*d):.14/(1+.13*d);
+    cutoff=opened?9600/(1+.11*d):1200;
+    pan=clamp((dx*.93+dz*.37)*.09,-.35,.35);
+   }
+  }
+ }else if(listener.room==='bed'){
   const glass=wallMaterials.get('bed-out')==='glass';
   exposure=opened?.60/(1+.15*distance):glass?.20:.13;
   cutoff=opened?8600/(1+.12*distance):glass?2200:1050;
@@ -126,7 +143,7 @@ function outdoorRain(item,listener,opened,wallMaterials,rain,path){
   cutoff=clamp(path.cutoff*.82,850,6500);
  }
  const gain=rain&&!item.muted?item.volume*exposure:0;
- return {gain,cutoff,pan,indirect:listener.room==='yard'?0:gain*.055};
+ return {gain,cutoff,pan,indirect:outdoorRoom(listener.room)?0:gain*.055};
 }
 
 export function roomImpulse(ctx,profile,seed){

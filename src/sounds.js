@@ -1,3 +1,4 @@
+import {layout} from './layout.js';
 // 原创临时合成试听音。项目录音可放到 audio/，见 README。
 export const recordings={
  tv:'audio/tv-culture.mp3',pan:null,chime:null,rain:null,radio:null,fan:null,clock:null,bucket:null,air:null,
@@ -319,7 +320,7 @@ function barkFallback(ctx){
 }
 function streetVehicle(ctx,kind){
  const car=kind==='carPass',van=kind==='vanPass',scooter=kind==='scooterPass',motor=car||van||scooter;
- const duration=car?6.5:van?7.6:scooter?8.2:9;
+ const duration=(car?6.5:van?7.6:scooter?8.2:9)*((layout.street?.trafficDistance??22)/22);
  const rhythm=car?63:van?50:93;
  return render(ctx,duration,car?2183:van?4269:scooter?5381:8713,(out,sr,random)=>{
   const a=coefficient(motor?135:460,sr),b=coefficient(motor?2100:3450,sr);
@@ -333,7 +334,7 @@ function streetVehicle(ctx,kind){
    out[i]=level*(motor?.15*low+.082*(mid-low)+.041*Math.sin(engine)+.021*Math.sin(engine*(scooter?3:2)):
     .034*mid+.075*(mid-low)*(.20+.80*Math.max(0,Math.sin(ticks))**10));
   }
-  if(!motor)addEvent(out,sr,2.9,.60,t=>(1-Math.exp(-t*1500))*Math.exp(-t*9)*
+  if(!motor)addEvent(out,sr,duration*.44,.60,t=>(1-Math.exp(-t*1500))*Math.exp(-t*9)*
    (.049*sine(1134,t)+.026*sine(1806,t)));
  });
 }

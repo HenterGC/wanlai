@@ -1,8 +1,8 @@
-import {catalog,itemCategories,layout,roomNames} from './layout.js';
+import {catalog,isApartment,itemCategories,layout,roomNames} from './layout.js';
 import {weatherProfiles} from './weather.js';
 import {speeds} from './time.js';
 
-const key='wanlai:rain-cottage:scene:v1';
+const key=isApartment?'wanlai:hall-apartment:scene:v1':'wanlai:rain-cottage:scene:v1';
 const initialItems=new Map(layout.starting.map(item=>[item.id,item]));
 const addable=new Set(itemCategories.flatMap(category=>category.items));
 const roomIds=Object.keys(roomNames);

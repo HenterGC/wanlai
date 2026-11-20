@@ -1,5 +1,5 @@
 import {animate,canvas,changeWall,pick,previewItem,removeItem,syncItem,highlightInteraction,lightFixtures,addFootprint} from './scene.js';
-import {catalog,connections,exteriorGlassWalls,itemCategories,layout,roomNames,walkTargets,streetPoint,restingSpots} from './layout.js';
+import {catalog,connections,exteriorGlassWalls,itemCategories,layout,roomNames,walkTargets,streetPoint,restingSpots,isApartment,outdoorRoom} from './layout.js';
 import {SoundHouse} from './audio.js';
 import {weatherProfiles} from './weather.js';
 import {createActivity,activityProfiles} from './activity.js';
@@ -19,7 +19,18 @@ let saved=null;
 try{saved=loadScene();}
 catch{warnSave('无法读取本地布置，已载入默认小屋。');}
 const items=saved?.items??new Map(layout.starting.map(item=>[item.id,{...item}]));
-const walker=createWalker(walkTargets.bed),street=createStreetLife(),skyLife=createSkyLife(),neighborhood=createNeighborhoodLife();
+const sceneSelect=$('#scene-select');
+sceneSelect.value=isApartment?'apartment':'cottage';
+document.title='万籁 · '+layout.name;
+$('.stage').dataset.scene=sceneSelect.value;
+$('.stage').setAttribute('aria-label',layout.name+'场景');
+sceneSelect.onchange=()=>{
+ if(saveTimer||hasSave&&state.timeRunning)saveNow();
+ const url=new URL(location.href);
+ if(sceneSelect.value==='apartment')url.searchParams.set('scene','apartment');else url.searchParams.delete('scene');
+ location.assign(url);
+};
+const walker=createWalker(walkTargets[layout.spawn]),street=createStreetLife(),skyLife=createSkyLife(),neighborhood=createNeighborhoodLife();
 const streetWalker={id:'street-passer',kind:'passer',room:'yard',x:0,z:7.02,y:-.45,volume:.80,ambient:true};
 const streetTraffic=Object.fromEntries(Object.entries({cat:.72,dog:.65,carPass:1.5,bikePass:1.1,scooterPass:.98,vanPass:1.46}).map(([kind,volume])=>
  [kind,{id:'street-'+kind,kind,room:'yard',x:0,y:0,z:8,volume,presence:0,ambient:true}]));
@@ -29,7 +40,7 @@ for(const item of [streetWalker,skyBird,skyPlane,...Object.values(streetTraffic)
 let seatIntent=null,rest=null;
 const state={
  wallMaterials:new Map(),listener:walker.pose,passer:null,traffic:null,flight:null,snowCover:0,lightOverrides:new Map(),
- opened:false,lights:{bed:true,living:true,kitchen:true,yard:true},time:'night',minute:presets.night,timeRunning:false,timeSpeed:120,weather:'rain',rain:true,audioPlaying:false,selected:null,placing:null,bucket:null,
+ opened:isApartment,lights:Object.fromEntries(Object.keys(roomNames).map(room=>[room,true])),time:'night',minute:presets.night,timeRunning:false,timeSpeed:120,weather:'rain',rain:true,audioPlaying:false,selected:null,placing:null,bucket:null,
  ...saved,items,
 };
 let nextId=[...items.keys()].reduce((max,id)=>id.startsWith('item-')?Math.max(max,Number(id.slice(5))):max,0),wall='bed-out',wallScope='all',candidate=null,noticeTimer;
@@ -90,7 +101,7 @@ function targetedWalls(){
  if(wallScope==='single')return [wall];
  if(wallScope==='all')return layout.walls.map(({id})=>id);
  const room=state.listener.room;
- const prefix={bed:'bed-',living:'living-',kitchen:'kitchen-',yard:'yard-'}[room];
+ const prefix=room+'-';
  return Array.from(new Set([
   ...layout.walls.filter(({id})=>id.startsWith(prefix)).map(({id})=>id),
   ...connections.filter(([a,b])=>a===room||b===room).map(([,,id])=>id),
@@ -145,7 +156,7 @@ function syncGlassRain(){
  }
 }
 function updateSound(){
- state.bucket=Array.from(items.values()).find(item=>item.kind==='bucket'&&item.room==='yard'&&Math.hypot(item.x-layout.drip.x,item.z-layout.drip.z)<.23);
+ state.bucket=Array.from(items.values()).find(item=>item.kind==='bucket'&&item.room===layout.drip.room&&Math.hypot(item.x-layout.drip.x,item.z-layout.drip.z)<.23);
  audio.update(state);
 }
 function walkTo(target){
@@ -484,8 +495,8 @@ const allLights=button('',()=>{
  renderLights();saveNow();
 });
 lightButtons.append(allLights);
-for(const room of ['living','kitchen','bed','yard']){
- const el=button(room==='yard'?'室外':roomNames[room],()=>{
+for(const room of Object.keys(roomNames)){
+ const el=button(room==='yard'&&!isApartment?'室外':roomNames[room],()=>{
   switchGroup(room,!groupOn(room));renderLights();saveNow();
  });
  el.dataset.light=room;lightButtons.append(el);
@@ -521,7 +532,7 @@ canvas.addEventListener('listen-room',event=>{
 });
 canvas.addEventListener('place-drip',()=>{
  if(state.placing?.kind!=='bucket')return;
- const point={...layout.drip,y:0,area:null,placeName:null};
+ const point={x:layout.drip.x,z:layout.drip.z,room:layout.drip.room,y:0,area:null,placeName:null};
  if(state.placing.touch)stagePlacement(point);else place(null,point);
 });
 canvas.addEventListener('pointermove',event=>{
@@ -578,8 +589,8 @@ syncGlassRain();setClock(state.minute);renderTimeFlow();renderLights();updateWea
 let lastSound=0,lastLabel='',foot=1,wasMoving=false,sceneClock=0;
 const chimesNear=new Set();
 function footSurface(point){
- if(point.room==='yard'&&state.snowCover*(point.snowFactor??1)>.34)return 'snow';
- if(point.room==='yard'&&state.rain&&point.surface!=='grass')return 'wet';
+ if(outdoorRoom(point.room)&&!point.sheltered&&state.snowCover*(point.snowFactor??1)>.34)return 'snow';
+ if(outdoorRoom(point.room)&&!point.sheltered&&state.rain&&point.surface!=='grass')return 'wet';
  return point.surface;
 }
 animate(()=>state,id=>audio.hit(id,.88),(dt,now)=>{
@@ -593,6 +604,11 @@ animate(()=>state,id=>audio.hit(id,.88),(dt,now)=>{
   audio.footstep(surface,false,side,footSurface(behind));
   if(surface==='snow')addFootprint(point,angle,side,now);
  });
+ if(isApartment&&walked&&!state.opened&&walker.pose.target){
+  const {x,z,target,angle}=walker.pose,door=layout.door;
+  if(Math.abs(z-door.z)<door.width/2&&Math.abs(x-door.x)<.48&&
+   (target.x-door.x)*Math.sin(angle)>0)toggleWindow();
+ }
  const moved=updateRest(dt)||walked;
  const label=(state.listener.placeName??state.listener.room)+(state.listener.restLabel??'');
  if(walked)for(const item of items.values())if(item.kind==='chime'){

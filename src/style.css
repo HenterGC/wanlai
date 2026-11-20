@@ -54,3 +54,7 @@
 #undo-layout{min-height:30px;padding:4px 9px;white-space:nowrap;pointer-events:auto;background:#234248;border-color:#6a9d94;color:#d6f4ee}
 #save-warning{color:#f2cb98}
 @media(max-width:380px){.scene-foot{gap:4px}#undo-layout,#stand{padding-inline:6px}}
+
+header #scene-select{width:auto;max-width:180px;min-height:34px;color:#c3d4d9;background:#1b2d3c;border:1px solid #3a5363;padding:5px 8px}
+.stage[data-scene=apartment] .room-tag{font-size:11px}
+@media(max-width:600px){.stage[data-scene=apartment] .room-tag{font-size:9px;padding:4px 5px}}

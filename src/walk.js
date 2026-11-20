@@ -1,11 +1,11 @@
 import {weatherProfiles} from './weather.js';
-import {bedroomBed,layout,passages} from './layout.js';
+import {apartmentFurniture} from './apartment-layout.js';
+import {bedroomBed,isApartment,layout,passages} from './layout.js';
 
 const spacing=.20, body=.145;
 const roomAt=(x,z)=>layout.rooms.find(r=>Math.abs(x-r.x)<=r.w/2&&Math.abs(z-r.z)<=r.d/2)?.id;
 const inside=(x,z,r)=>Math.abs(x-r.x)<r.w/2&&Math.abs(z-r.z)<r.d/2;
-const furniture=[
- ...layout.tables,
+const furniture=[...layout.tables,...(isApartment?apartmentFurniture:[
  {x:-2.77,z:-1.47,w:2.40,d:.91},
  {x:-4.28,z:-3.78,w:.48,d:.51},
  {x:-.78,z:-4.40,w:.77,d:.38},
@@ -14,7 +14,7 @@ const furniture=[
  {x:-4.36,z:1.14,w:.89,d:1.20},
  bedroomBed,
  {x:-3.02,z:4.91,w:.50,d:.52,angle:Math.PI*.15},
-];
+])];
 function blocks(x,z,r){
  const angle=r.angle??0,dx=x-r.x,dz=z-r.z;
  return Math.abs(dx*Math.cos(angle)-dz*Math.sin(angle))<r.w/2+body&&
@@ -30,8 +30,12 @@ export function walkable(x,z,items=[]){
  if(layout.rooms.some(room=>boundary(x,z,room))){
   const gap=passages.some(p=>p.axis==='z'?Math.abs(z-p.z)<.25&&Math.abs(x-p.x)<p.width/2-body:
    Math.abs(x-p.x)<.25&&Math.abs(z-p.z)<p.width/2-body);
-  const gate=Math.abs(x+2.02)<.43&&Math.abs(z-4.10)<.29;
+  const gate=!isApartment&&Math.abs(x+2.02)<.43&&Math.abs(z-4.10)<.29;
   if(!gap&&!gate)return false;
+ }
+ if(isApartment){
+  const stairs=layout.stairs,distance=Math.abs(z-stairs.z);
+  if(x>stairs.left+.15&&x<stairs.right-.04&&Math.abs(distance-stairs.width/2)<.18)return false;
  }
  if(furniture.some(r=>blocks(x,z,r)))return false;
  return !items.some(item=>{
@@ -41,6 +45,16 @@ export function walkable(x,z,items=[]){
 }
 export function groundAt(x,z){
  const room=roomAt(x,z);
+ if(isApartment){
+  const stairs=layout.stairs;
+  if(x>=stairs.left&&x<stairs.right&&Math.abs(z-stairs.z)<stairs.width/2)
+   return {x,z,y:stairs.bottom*(stairs.right-x)/(stairs.right-stairs.left),room:'yard',placeName:'楼梯入口',surface:'stone',sheltered:true};
+  if(room){
+   const rug=(room==='bed'&&Math.abs(x+5.65)<.52&&Math.abs(z+2.04)<.69)||
+    (room==='living'&&Math.abs(x+.96)<1.04&&Math.abs(z+1.59)<1.17);
+   return {x,z,y:0,room,placeName:null,surface:rug?'carpet':layout.rooms.find(def=>def.id===room).surface};
+  }
+ }
  if(room){
   const onRug=(room==='bed'&&Math.abs(x-1.26)<1.045&&Math.abs(z-2.35)<1.205)||
    (room==='living'&&Math.abs(x+2.64)<1.465&&Math.abs(z+1.99)<1.175);
@@ -52,8 +66,8 @@ export function groundAt(x,z){
  const onPaver=area?.id==='path'?Math.abs(x+2.2)<.52:
   area?.id==='garden'?Math.abs(x-5.25)<.42:area?.id==='grove'&&Math.abs(x+5.91)<.40;
  let y=area?.y??layout.outdoorGround.y;
- if(Math.abs(x+2.02)<.48&&z>=3.96&&z<4.38)y=-(z-3.96)*.93;
- return {x,z,y,room:'yard',placeName:area?.name??(onStreet?'街边':'屋外空地'),surface:onStreet?(asphalt?'asphalt':'stone'):onPaver?'stone':'grass',snowFactor:onStreet?.28:onPaver?.48:1};
+ if(!isApartment&&Math.abs(x+2.02)<.48&&z>=3.96&&z<4.38)y=-(z-3.96)*.93;
+ return {x,z,y,room:'yard',placeName:area?.name??(onStreet?'街边':'屋外空地'),surface:onStreet?(asphalt?'asphalt':'stone'):area?.surface??(onPaver?'stone':'grass'),snowFactor:onStreet?.28:onPaver?.48:1};
 }
 function visible(a,b,items){
  const count=Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/.071);
@@ -84,7 +98,7 @@ export function findWalk(start,goal,items=[]){
  if(visible(start,target,items))return [target];
  const key=p=>p.x+','+p.z;
  const nodes=new Map(),front=[];
- const maxX=Math.max(from.x,to.x,31)+12,minX=Math.min(from.x,to.x,-34)-12;
+ const maxX=Math.max(from.x,to.x,31)+12,minX=Math.min(from.x,to.x,isApartment?Math.floor(layout.stairs.left/spacing):-34)-12;
  const maxZ=Math.max(from.z,to.z,37)+12,minZ=Math.min(from.z,to.z,-25)-12;
  const cached=new Map();
  function valid(cell){
@@ -167,6 +181,7 @@ export function createWalker(start){
 
 // One unhurried pass at a time, with long quiet intervals.
 export function createStreetLife(random=Math.random){
+ const travel=layout.street?.passerDistance??23;
  let time=0,next=12+random()*10,pass=null;
  return (dt,onStep,onDog)=>{
   time+=dt;
@@ -176,12 +191,12 @@ export function createStreetLife(random=Math.random){
   }
   if(!pass)return null;
   const age=time-pass.at,distance=age*pass.speed;
-  if(distance>=23){pass=null;next=time+19+random()*44;return null;}
-  const x=-pass.direction*(11.5-distance),z=7.02+pass.variant*.036;
+  if(distance>=travel){pass=null;next=time+19+random()*44;return null;}
+  const x=-pass.direction*(travel/2-distance),z=7.02+pass.variant*.036;
   const pose={...groundAt(x,z),angle:pass.direction*Math.PI/2,moving:true,phase:distance*10.6,variant:pass.variant,
-   presence:Math.min(1,distance/3,(23-distance)/3)};
+   presence:Math.min(1,distance/3,(travel-distance)/3)};
   if(distance-pass.stride>.37+pass.variant*.026){pass.stride=distance;onStep(pose);}
-  if(!pass.reacted&&distance>11){
+  if(!pass.reacted&&distance>travel/2-.5){
    pass.reacted=true;
    if(random()<.43)onDog();
   }
@@ -221,6 +236,7 @@ const neighborhoodProfiles={
  dog:{speed:2.65,z:6.83,y:-.437,callAt:.40},
 };
 export function createNeighborhoodLife(random=Math.random){
+ const travel=layout.street?.trafficDistance??22;
  let clock=0,next=8+random()*8,active=null,previous;
  return (dt,weather,emit)=>{
   clock+=dt;
@@ -237,11 +253,11 @@ export function createNeighborhoodLife(random=Math.random){
   }
   if(!active)return null;
   const {kind,profile,speed,from,direction}=active;
-  const age=clock-from,duration=22/speed,progress=age/duration;
+  const age=clock-from,duration=travel/speed,progress=age/duration;
   if(progress>=1){active=null;next=clock+16+random()*23;return null;}
   const animal=kind==='cat'||kind==='dog';
-  const pose={kind,age,x:direction*(progress*22-11),z:profile.z+(animal?Math.sin(age*2.5)*.065:direction*.20),
-   y:profile.y,angle:direction*Math.PI/2,presence:Math.min(1,progress*6,(1-progress)*6)};
+  const pose={kind,age,x:direction*(progress*travel-travel/2),z:profile.z+(animal?Math.sin(age*2.5)*.065:direction*.20),
+   y:profile.y+layout.outdoorGround.y+.474,angle:direction*Math.PI/2,presence:Math.min(1,progress*6,(1-progress)*6)};
   if(!active.called&&progress>=profile.callAt){
    active.called=true;emit(pose,animal?1.7:duration);
   }

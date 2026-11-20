@@ -1,12 +1,16 @@
-export const roomNames={bed:'卧室',living:'客厅',kitchen:'厨房',yard:'庭院'};
+import {apartment,apartmentPassages,apartmentConnections,apartmentWalkTargets,apartmentRest} from './apartment-layout.js';
+export const isApartment=new URLSearchParams(globalThis.location?.search).get('scene')==='apartment';
+export const outdoorRoom=room=>room==='yard'||(isApartment&&room==='balcony');
+export const roomNames={bed:'卧室',living:'客厅',kitchen:'厨房',yard:isApartment?'楼下':'庭院',...(isApartment?{hall:'长走廊',balcony:'阳台'}:{})};
 export const catalog=Object.fromEntries([
  ['tv','电视','table'],['pan','炒锅','table'],['chime','风铃','hang'],['radio','收音机','table'],
  ['fan','风扇','floor'],['clock','挂钟','hang'],['bucket','铁桶','floor'],['plant','盆栽','floorOrTable'],
- ['passer','路过脚步','floor'],['carPass','经过的汽车','floor'],['bikePass','经过的自行车','floor'],['scooterPass','经过的电动车','floor'],['vanPass','经过的面包车','floor'],['plane','远处飞机','floor'],['rain','庭院雨声','floor'],['air','环境底声','floor'],['thunder','远雷','floor'],['windowRain','雨打玻璃','floor'],
+ ['passer','路过脚步','floor'],['carPass','经过的汽车','floor'],['bikePass','经过的自行车','floor'],['scooterPass','经过的电动车','floor'],['vanPass','经过的面包车','floor'],['plane','远处飞机','floor'],['rain',isApartment?'户外雨声':'庭院雨声','floor'],['air','环境底声','floor'],['thunder','远雷','floor'],['windowRain','雨打玻璃','floor'],
  ['person','散步的人','outdoor'],['dog','小狗','outdoor'],['bird','小鸟','outdoor'],['cat','小猫','outdoor'],
- ['speaker','音响','floorOrTable'],['bench','庭院长椅','outdoor'],['bicycle','自行车','outdoor'],['lamp','台灯','table'],
+ ['speaker','音响','floorOrTable'],['bench','户外长椅','outdoor'],['bicycle','自行车','outdoor'],['lamp','台灯','table'],
 ].map(([id,name,surface])=>[id,{name,surface,sound:!['plant','bench','bicycle','lamp'].includes(id)}]));
-export const exteriorGlassWalls={
+export const exteriorGlassWalls=isApartment?
+ {'bed-out':'bed','living-back':'living','kitchen-back':'kitchen','kitchen-side':'kitchen','balcony-door':'hall'}:{
  'living-back':'living','living-side':'living','living-out':'living',
  'kitchen-back':'kitchen','kitchen-side':'kitchen','bed-front':'bed','bed-out':'bed',
 };
@@ -17,8 +21,8 @@ export const itemCategories=[
  {id:'living',name:'人物动物',items:['person','dog','cat','bird']},
 ];
 export const bedroomBed={x:2.50,z:2.18,w:1.58,d:2.38,angle:-Math.PI/2};
-export const layout={
- name:'雨庭小屋',
+const cottage={
+ name:'雨庭小屋',spawn:'bed',
  outdoorGround:{id:'surroundings',name:'屋外空地',room:'yard',x:0,z:0,w:54,d:54,y:-.474},
  outdoorAreas:[
   {id:'path',name:'门前小径',room:'yard',x:-2.47,z:5.42,w:4.64,d:2.65,y:-.39},
@@ -68,24 +72,25 @@ export const layout={
  ].map(([room,x,y,z,angle=0,placeName])=>({room,x,y,z,angle,placeName})),
  drip:{x:-1.18,z:1.16,room:'yard'},
 };
-export const connections=[
+export const layout=isApartment?apartment:cottage;
+export const connections=isApartment?apartmentConnections:[
  ['bed','yard','bed-out',.20,510],['bed','living','bed-inner',.48,1590],
  ['living','kitchen','divider',.57,1900],['living','yard','living-out',.40,1040],
  ['bed','kitchen','bed-inner',.39,1270],['kitchen','yard','kitchen-side',.32,920],
 ];
 
 // Real gaps in the existing geometry. The bedroom window carries sound but people use the door.
-export const passages=[
+export const passages=isApartment?apartmentPassages:[
  {rooms:['yard','living'],x:-2.66,z:0,axis:'z',width:3.08},
  {rooms:['living','kitchen'],x:0,z:-1.08,axis:'x',width:1.84},
  {rooms:['kitchen','bed'],x:.81,z:0,axis:'z',width:.84},
 ];
-export const walkTargets={
+export const walkTargets=isApartment?apartmentWalkTargets:{
  bed:{x:.65,z:2.55},living:{x:-1.21,z:-.76},kitchen:{x:1.27,z:-1.05},yard:{x:-2.12,z:2.63},
 };
 
-export const streetPoint={id:'street',name:'街边',room:'yard',x:-.88,z:7.1,y:-.474};
-export const restingSpots={
+export const streetPoint={id:'street',name:'街边',room:'yard',x:-.88,z:7.1,y:layout.outdoorGround.y};
+export const restingSpots=isApartment?apartmentRest:{
  chair:{label:'坐门口椅子',result:'坐着',approach:{x:-2.60,z:4.90,room:'yard'},x:-3.02,z:4.91,y:.015,angle:Math.PI*.15,posture:'sit'},
  sofa:{label:'坐沙发',result:'坐着',approach:{x:-1.23,z:-1.38,room:'living'},x:-2.07,z:-1.54,y:.10,angle:Math.PI,posture:'sit'},
  bed:{label:'躺床上',result:'躺着',approach:{x:.91,z:bedroomBed.z,room:'bed'},

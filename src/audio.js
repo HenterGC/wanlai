@@ -228,7 +228,7 @@ export class SoundHouse{
   this.setRainTexture(state.weather);
   if(!this.ctx)return;
   const now=this.ctx.currentTime;
-  const spaces=listenerSpaces(state.listener);
+  const spaces=listenerSpaces(state.listener,state.opened);
   for(const [room,gain] of this.spaces){
    const weight=spaces.find(([id])=>id===room)?.[1]??0;
    gain.gain.setTargetAtTime(weight,now,.15);
