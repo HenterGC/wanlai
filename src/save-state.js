@@ -13,8 +13,8 @@ const numberIn=(value,min,max)=>typeof value==='number'&&value>=min&&value<=max;
 const shortText=value=>typeof value==='string'&&value.length<=40?value:null;
 
 function itemState(item){
- const {id,kind,room,x,y,z,angle,volume,muted,area,placeName}=item;
- return {id,kind,room,x,y,z,angle,volume,muted,area:area??null,placeName:placeName??null};
+ const {id,kind,room,x,y,z,angle,volume,muted,powered,area,placeName}=item;
+ return {id,kind,room,x,y,z,angle,volume,muted,powered:typeof powered==='boolean'?powered:undefined,area:area??null,placeName:placeName??null};
 }
 
 export function encodeScene(state){

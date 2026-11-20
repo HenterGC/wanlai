@@ -4,9 +4,11 @@ import {recordings,oneShots,rainTextures,synthesize,walkingStep} from './sounds.
 import {activityProfiles} from './activity.js';
 import {catalog} from './layout.js';
 const respondsToRain=kind=>kind==='rain'||kind==='windowRain';
+const broadcastTrack=track=>track.kind==='tv'&&recordings.tv===tvPrograms.general.path&&!track.customSegment&&
+ (!track.filename||track.defaultRecording===tvPrograms.general.path);
 const playsByEvent=kind=>oneShots.has(kind)||Boolean(activityProfiles[kind]);
 export class SoundHouse{
- constructor(changed){this.changed=changed;this.tracks=new Map();this.defaults=new Map();this.recordedBuffers=new Map();this.readyPrograms=new Map();this.running=false;this.weather='rain';this.revisions=new Map();}
+ constructor(changed){this.changed=changed;this.tracks=new Map();this.defaults=new Map();this.recordedBuffers=new Map();this.readyPrograms=new Map();this.programMixes=new Map();this.running=false;this.weather='rain';this.revisions=new Map();}
  init(items){
   const Audio=window.AudioContext||window.webkitAudioContext;
   if(!Audio)throw Error('当前浏览器无法使用网页音频。');
@@ -57,23 +59,70 @@ export class SoundHouse{
   const buffer=clip?.buffer??this.defaultBuffer(item.kind,preset);
   const track={kind:item.kind,filter,volume,ambience,stereo,buffer,start:0,end:buffer.duration,source:null,filename:null,preset,...clip};
   this.tracks.set(item.id,track);
+  if(broadcastTrack(track)){this.prepareBroadcast();return;}
   if(!playsByEvent(item.kind))this.loop(track);
   const recording=recordings[item.kind];
   if(recording&&!clip){
-   if(item.kind==='tv')for(const p of Object.values(tvPrograms)){
-    this.recording(p.path).then(buffer=>this.readyPrograms.set(p.path,buffer)).catch(()=>{});
-   }
    const revision=this.revisions.get(item.id)||0;
    this.recording(recording).then(decoded=>{
     if(this.tracks.get(item.id)!==track||(this.revisions.get(item.id)||0)!==revision)return;
-    this.setBuffer(track,decoded,recording.split('/').pop());
-    track.defaultRecording=recording;
+    this.setBuffer(track,decoded,recording.split('/').pop(),recording);
     this.changed(this.running,'default-loaded');
    }).catch(()=>{
     if(this.tracks.get(item.id)===track&&(this.revisions.get(item.id)||0)===revision)
      this.changed(this.running,'default-failed');
    });
   }
+ }
+ prepareBroadcast(){
+  if(this.broadcastLoading){this.refreshBroadcasts();return;}
+  const programs=Object.values(tvPrograms);
+  this.broadcastLoading=Promise.allSettled(programs.map(program=>this.recording(program.path).then(buffer=>{
+   this.readyPrograms.set(program.path,buffer);
+   this.programMixes.clear();
+   this.refreshBroadcasts();
+  }))).then(results=>{
+   if(results.every(result=>result.status==='rejected'))this.changed(this.running,'broadcast-failed');
+  });
+ }
+ refreshBroadcasts(){
+  if(!this.readyPrograms.size)return;
+  const preferred=programForWeather(this.sceneWeather,0);
+  const options=[...new Set([preferred,tvPrograms.general])].filter(p=>this.readyPrograms.has(p.path));
+  if(!options.length)options.push(Object.values(tvPrograms).find(p=>this.readyPrograms.has(p.path)));
+  const key=options.map(p=>p.path).join('+');
+  let buffer=this.programMixes.get(key);
+  const sr=this.ctx.sampleRate;
+  if(!buffer){
+   const clips=options.map(program=>{
+    const source=this.readyPrograms.get(program.path);
+    const [start,seconds]=program.segments.at(-1);
+    const length=Math.min(source.length,Math.round((start+seconds)*sr));
+    return {source,length};
+   });
+   buffer=this.ctx.createBuffer(1,clips.reduce((sum,clip)=>sum+clip.length,0),sr);
+   const out=buffer.getChannelData(0);
+   let offset=0;
+   for(const {source,length} of clips){
+    const left=source.getChannelData(0),right=source.numberOfChannels>1?source.getChannelData(1):left;
+    const edge=Math.max(1,Math.min(Math.round(sr*.018),Math.floor(length/2)));
+    for(let i=0;i<length;i++){
+     const envelope=Math.min(1,i/edge,(length-1-i)/edge);
+     out[offset+i]=(left[i]+right[i])*.5*envelope;
+    }
+    offset+=length;
+   }
+   this.programMixes.set(key,buffer);
+  }
+  let changed=false;
+  for(const track of this.tracks.values()){
+   if(!broadcastTrack(track)||track.programKey===key)continue;
+   Object.assign(track,{buffer,start:0,end:buffer.duration,filename:tvPrograms.general.path.split('/').pop(),
+    defaultRecording:tvPrograms.general.path,programKey:key});
+   this.loop(track,.13);
+   changed=true;
+  }
+  if(changed)this.changed(this.running,'default-loaded');
  }
  defaultBuffer(kind,weather){
   const key=weather?kind+':'+weather:kind;
@@ -133,8 +182,8 @@ export class SoundHouse{
   track.volume.disconnect();track.ambience.disconnect();track.filter.disconnect();track.stereo?.disconnect();
   this.tracks.delete(id);this.revisions.delete(id);
  }
- setBuffer(track,buffer,filename){
-  track.buffer=buffer;track.filename=filename;track.start=0;track.end=buffer.duration;track.defaultRecording=null;
+ setBuffer(track,buffer,filename,defaultRecording=null){
+  track.buffer=buffer;track.filename=filename;track.start=0;track.end=buffer.duration;track.defaultRecording=defaultRecording;
   track.customSegment=false;
   if(!playsByEvent(track.kind))this.loop(track);
  }
@@ -162,25 +211,14 @@ export class SoundHouse{
    t.source.source.loopStart=t.start;t.source.source.loopEnd=t.end;
   }
  }
- hit(id,strength=1,{duration,randomStart=false,delay=0,rateSpread=.06,matchDuration=false}={}){
+ hit(id,strength=1,{duration,randomStart=false,delay=0,rateSpread=.06}={}){
   const track=this.tracks.get(id);if(!this.running||!track)return;
-  if(track.kind==='tv'&&!track.filename)return;
   const c=this.ctx,s=c.createBufferSource(),g=c.createGain();
-  const rate=matchDuration&&duration?(track.end-track.start)/duration:1+(Math.random()*2-1)*rateSpread;
+  const rate=1+(Math.random()*2-1)*rateSpread;
   const startTime=c.currentTime+delay;
-  let length=Math.min(track.end-track.start,duration?duration*rate:Infinity);
-  let offset=track.start+(randomStart&&!track.customSegment?Math.random()*(track.end-track.start-length):0);
-  let buffer=track.buffer;
-  if(track.defaultRecording===tvPrograms.general.path&&!track.customSegment){
-   const preferred=programForWeather(this.sceneWeather,(track.episode??0));
-   const program=this.readyPrograms.has(preferred.path)?preferred:tvPrograms.general;
-   track.episode=(track.episode??0)+1;
-   buffer=this.readyPrograms.get(program.path)??track.buffer;
-   const choices=program.segments.filter((_,index)=>track.lastProgram!==program.path+'#'+index);
-   const segment=choices[Math.floor(Math.random()*choices.length)];
-   track.lastProgram=program.path+'#'+program.segments.indexOf(segment);
-   offset=segment[0];length=Math.min(segment[1],buffer.duration-offset);
-  }
+  const length=Math.min(track.end-track.start,duration?duration*rate:Infinity);
+  const offset=track.start+(randomStart&&!track.customSegment?Math.random()*(track.end-track.start-length):0);
+  const buffer=track.buffer;
   const endTime=startTime+length/rate;
   s.buffer=buffer;s.playbackRate.value=rate;
   if(duration){
@@ -194,6 +232,25 @@ export class SoundHouse{
   s.start(startTime,offset,length);
   s.onended=()=>{s.disconnect();g.disconnect();};
   return length/rate;
+ }
+ syncVehicle(pose){
+  const active=this.vehicle;
+  if(this.running&&pose&&active?.at===pose.at)return;
+  if(active){
+   try{active.source.stop();}catch{}
+   this.vehicle=null;
+  }
+  if(!this.running||!pose)return;
+  const track=this.tracks.get('street-'+pose.kind);
+  if(!track||pose.age>=pose.duration)return;
+  const source=this.ctx.createBufferSource(),level=this.ctx.createGain();
+  const length=track.buffer.duration,progress=pose.age/pose.duration;
+  source.buffer=track.buffer;source.playbackRate.value=length/pose.duration;
+  level.gain.value=1.15;
+  source.connect(level).connect(track.filter);
+  source.onended=()=>{source.disconnect();level.disconnect();};
+  source.start(this.ctx.currentTime,length*progress);
+  this.vehicle={at:pose.at,source};
  }
  footstep(surface,passer=false,side=0,threshold=surface){
   if(!this.running)return;
@@ -224,7 +281,10 @@ export class SoundHouse{
   }
  }
  update(state){
-  this.sceneWeather=state.weather;
+  if(this.sceneWeather!==state.weather){
+   this.sceneWeather=state.weather;
+   this.refreshBroadcasts();
+  }
   this.setRainTexture(state.weather);
   if(!this.ctx)return;
   const now=this.ctx.currentTime;

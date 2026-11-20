@@ -7,8 +7,13 @@ export const catalog=Object.fromEntries([
  ['fan','风扇','floor'],['clock','挂钟','hang'],['bucket','铁桶','floor'],['plant','盆栽','floorOrTable'],
  ['passer','路过脚步','floor'],['carPass','经过的汽车','floor'],['bikePass','经过的自行车','floor'],['scooterPass','经过的电动车','floor'],['vanPass','经过的面包车','floor'],['plane','远处飞机','floor'],['rain',isApartment?'户外雨声':'庭院雨声','floor'],['air','环境底声','floor'],['thunder','远雷','floor'],['windowRain','雨打玻璃','floor'],
  ['person','散步的人','outdoor'],['dog','小狗','outdoor'],['bird','小鸟','outdoor'],['cat','小猫','outdoor'],
+ ['turntable','唱片机','table'],['kettle','烧水壶','table'],['fountain','小水景','floorOrTable'],
+ ['fridge','冰箱','floor'],['doorbell','门铃','hang'],['keyboard','键盘','table'],
  ['speaker','音响','floorOrTable'],['bench','户外长椅','outdoor'],['bicycle','自行车','outdoor'],['lamp','台灯','table'],
 ].map(([id,name,surface])=>[id,{name,surface,sound:!['plant','bench','bicycle','lamp'].includes(id)}]));
+const powerDefaults={tv:true,pan:false,turntable:false,kettle:false,fountain:false,fridge:true};
+export const hasPower=kind=>Object.hasOwn(powerDefaults,kind);
+export const isPowered=item=>!hasPower(item.kind)||(item.powered??powerDefaults[item.kind]);
 export const exteriorGlassWalls=isApartment?
  {'bed-out':'bed','living-back':'living','kitchen-back':'kitchen','kitchen-side':'kitchen','balcony-door':'hall'}:{
  'living-back':'living','living-side':'living','living-out':'living',
@@ -16,6 +21,7 @@ export const exteriorGlassWalls=isApartment?
 };
 export const itemCategories=[
  {id:'appliances',name:'家电',items:['tv','speaker','radio','pan','fan','lamp']},
+ {id:'daily',name:'日常声',items:['turntable','kettle','fountain','fridge','doorbell','keyboard']},
  {id:'hanging',name:'悬挂',items:['chime','clock']},
  {id:'courtyard',name:'庭院',items:['bucket','plant','bench','bicycle']},
  {id:'living',name:'人物动物',items:['person','dog','cat','bird']},

@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {layout,catalog,roomNames,streetPoint,restingSpots,bedroomBed,isApartment,outdoorRoom} from './layout.js';
+import {layout,catalog,roomNames,streetPoint,restingSpots,bedroomBed,isApartment,outdoorRoom,hasPower,isPowered} from './layout.js';
 import {weatherProfiles} from './weather.js';
 import {lightingAt} from './time.js';
 import {groundAt} from './walk.js';
@@ -1155,7 +1155,7 @@ function followActor(g,item,now){
 }
 function createItem(item){
  const {kind}=item;
- const g=group(world);g.userData={item:item.id};
+ const g=group(world);g.userData={item:item.id,kind};
  if(kind==='person')createPerson(g);
  else if(kind==='dog'||kind==='cat')createPet(g,kind==='cat');
  else if(kind==='bird')createBird(g);
@@ -1184,7 +1184,7 @@ function createItem(item){
  }else if(kind==='tv'){
   box(g,0,.061,0,.72,.11,.30,ink);
   box(g,0,.53,0,1.60,.91,.13,ink);
-  mesh(g,new T.PlaneGeometry(1.49,.79),tvPicture,0,.55,.074,false);
+  g.userData.tvScreen=mesh(g,new T.PlaneGeometry(1.49,.79),tvPicture,0,.55,.074,false);
   const tvLight=glow(g,0,.31,.47,0x267dff,5.2,2.42,.59);g.userData.tvLight=tvLight;
  }else if(kind==='pan'){
   cylinder(g,0,.11,0,.30,.245,.10,ink,14,true);
@@ -1198,6 +1198,52 @@ function createItem(item){
    const m=new T.MeshBasicMaterial({color:0xe4e0dd,transparent:true,opacity:.18,depthWrite:false});
    return gem(g,0,0,0,.06,m,1);
   });
+ }else if(kind==='turntable'){
+  box(g,0,.063,0,.55,.12,.43,oak);
+  box(g,0,.132,0,.52,.025,.40,0x41434a);
+  const record=group(g,-.066,.152,0);
+  cylinder(record,0,0,0,.156,.156,.016,ink,20);
+  cylinder(record,0,.009,0,.059,.059,.004,0xb16552,16);
+  box(record,.096,.011,.039,.048,.004,.013,0x60626b,false);
+  g.userData.record=record;
+  beam(g,[.197,.15,-.12],[.172,.19,.094],.015,0xb7a988);
+  box(g,.161,.186,.102,.031,.015,.026,honey);
+ }else if(kind==='kettle'){
+  cylinder(g,0,.024,0,.144,.163,.047,ink,12);
+  cylinder(g,0,.173,0,.103,.163,.26,0xc1a48d,12);
+  cylinder(g,0,.312,0,.111,.107,.030,0x8c776a,12);
+  beam(g,[.09,.20,.05],[.22,.25,.05],.027,ink);
+  beam(g,[.22,.25,.05],[.15,.37,.05],.027,ink);
+  beam(g,[.15,.37,.05],[.07,.31,.05],.027,ink);
+  const spout=group(g,-.111,.217,0);spout.rotation.z=.97;
+  cylinder(spout,0,.07,0,.035,.058,.15,0xbca793,10);
+  g.userData.steam=Array.from({length:5},()=>gem(g,0,0,0,.043,new T.MeshBasicMaterial({
+   color:0xe4e0dd,transparent:true,opacity:0,depthWrite:false,
+  }),1));
+ }else if(kind==='fountain'){
+  cylinder(g,0,.105,0,.245,.213,.20,0x788783,13);
+  cylinder(g,0,.207,0,.219,.219,.033,0x578e9d,14);
+  for(let i=0;i<5;i++)gem(g,Math.sin(i*2.4)*.145,.22,Math.cos(i*2.4)*.143,.067,0x8e8272,1);
+  const ripple=mesh(g,new T.TorusGeometry(.16,.006,5,22),
+   new T.MeshBasicMaterial({color:0xb7deeb,transparent:true,opacity:0,depthWrite:false}),0,.228,0,false);
+  ripple.rotation.x=-Math.PI/2;g.userData.waterRipple=ripple;
+  gem(g,-.02,.295,-.034,.084,0x798983,1);
+ }else if(kind==='fridge'){
+  box(g,0,.57,0,.55,1.12,.54,0x8c9c83);
+  box(g,0,.76,.274,.51,.68,.038,0x9eaa90);
+  box(g,0,.211,.274,.51,.38,.038,0x8c9b83);
+  for(const y of [.30,.82])box(g,-.187,y,.31,.034,.22,.032,0xc9ba9d);
+  box(g,.09,.94,.300,.084,.069,.009,0xd7bb83,false);
+ }else if(kind==='doorbell'){
+  box(g,0,-.07,.02,.12,.21,.064,0x9c7a56);
+  const key=cylinder(g,0,-.077,.063,.032,.032,.024,0xdbc391,14);
+  key.rotation.x=Math.PI/2;
+ }else if(kind==='keyboard'){
+  box(g,0,.029,0,.49,.056,.19,0x4c5057);
+  for(let row=0;row<4;row++)for(let col=0;col<11;col++){
+   const color=(row===0||col===0)?0x947968:0xb2ada6;
+   box(g,-.213+col*.041,.063,-.071+row*.043,.034,.016,.033,color,false);
+  }
  }else if(kind==='chime'){
   const swing=group(g);g.userData.swing=swing;
   cylinder(swing,0,-.065,0,.22,.22,.061,oak,9);
@@ -1458,10 +1504,10 @@ function fadeWalls(pose,dt,clock){
 let hovered=null;
 export function highlightInteraction(event){
  const hit=event?.pointerType==='mouse'?pick(event):null;
- hovered=hit&&(hit.window||hit.light||hit.rest)?hit.object:null;
+ hovered=hit&&(hit.window||hit.light||hit.rest||hasPower(hit.kind)||['doorbell','keyboard'].includes(hit.kind))?hit.object:null;
  hoverBox.visible=Boolean(hovered);
  canvas.style.cursor=hit&&(hit.room||hit.window||hit.light||hit.item||hit.rest)?'pointer':'';
- canvas.title=hit?.rest?restingSpots[hit.rest].label:hit?.light?'开关这盏灯':hit?.window?(isApartment?'开关阳台门':'开关卧室外窗'):'';
+ canvas.title=hit?.rest?restingSpots[hit.rest].label:hit?.light?'开关这盏灯':hit?.window?(isApartment?'开关阳台门':'开关卧室外窗'):hasPower(hit?.kind)?'开关'+catalog[hit.kind].name:hit?.kind==='doorbell'?'按门铃':hit?.kind==='keyboard'?'敲键盘':'';
 
  if(hovered)hoverBox.setFromObject(hovered);
 }
@@ -1493,7 +1539,7 @@ const hookHints=layout.hooks.map(hook=>{
  mark.visible=false;mark.renderOrder=6;
  return {hook,mark};
 });
-const tableMargins={tv:[.37,.13],pan:[.21,.17],lamp:[.105,.105],radio:[.12,.10],speaker:[.13,.12],plant:[.12,.12]};
+const tableMargins={turntable:[.24,.19],kettle:[.14,.13],fountain:[.20,.20],keyboard:[.23,.09],tv:[.37,.13],pan:[.21,.17],lamp:[.105,.105],radio:[.12,.10],speaker:[.13,.12],plant:[.12,.12]};
 export function pick(event,placement,kind){
  const surface=placement?catalog[kind].surface:null;
  if(surface==='hang'){
@@ -1693,9 +1739,17 @@ export function animate(getState,onHit,onActivity,onMove){
    const item=state.items.get(id);
    if(g.userData.actor&&item&&actors.has(item.kind))actorMoved=followActor(g,item,clock)||actorMoved;
    if(g.userData.shade&&item)g.userData.shade.emissiveIntensity=T.MathUtils.lerp(g.userData.shade.emissiveIntensity,lightOn(state,item.room,'item-light-'+id)?.62:.009,mix);
-   if(g.userData.tvLight&&item?.activity){
-    const active=clock-item.activity.at<item.activity.duration;
-    if(active)g.userData.tvLight.intensity*=1+.026*Math.sin(21*clock);
+   const powered=item&&isPowered(item);
+   if(g.userData.tvLight){
+    g.userData.tvScreen.visible=Boolean(powered);
+    if(powered)g.userData.tvLight.intensity*=1+.028*Math.sin(21*clock);
+    else g.userData.tvLight.intensity=0;
+   }
+   if(g.userData.record&&powered)g.userData.record.rotation.y-=dt*3.46;
+   if(g.userData.waterRipple){
+    const phase=(clock*.84)%1;
+    g.userData.waterRipple.scale.setScalar(.33+.92*phase);
+    g.userData.waterRipple.material.opacity=powered?(1-phase)*.63:0;
    }
    if(g.userData.swing){
     const age=clock-(item?.activity?.at??-10);
@@ -1707,7 +1761,7 @@ export function animate(getState,onHit,onActivity,onMove){
    if(g.userData.steam)g.userData.steam.forEach((o,i)=>{
     const t=(clock*.72+i/7)%1;
     o.position.set(Math.sin(t*9+i)*t*.12,.17+t*.78,Math.cos(t*7+i)*t*.075);
-    const cooking=clock-(item?.activity?.at??-10)<(item?.activity?.duration??0);
+    const cooking=Boolean(powered);
     o.scale.setScalar(.6+t*1.4);o.material.opacity=(cooking?.36:.045)*Math.sin(t*Math.PI);
    });
    if(state.items.get(id)?.kind==='bucket')g.scale.setScalar(bucket?.id===id?1+Math.max(0,1-(clock-flashAt)*8)*.053:1);

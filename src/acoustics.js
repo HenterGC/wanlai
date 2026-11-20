@@ -1,4 +1,4 @@
-import {connections,isApartment,layout,outdoorRoom,passages} from './layout.js';
+import {connections,isApartment,isPowered,layout,outdoorRoom,passages} from './layout.js';
 const materials={
  brick:{gain:.81,cutoff:.73},wood:{gain:1.59,cutoff:2.18},glass:{gain:1.19,cutoff:3.64},
 };
@@ -92,7 +92,8 @@ export function acoustics(item,listener,{opened,wallMaterials,rain,time,weather,
  const dx=position.x-listener.x,dz=position.z-listener.z;
  const planarDistance=Math.hypot(dx,dz);
  const distance=Math.hypot(planarDistance,((item.y??0)-((listener.y??0)+(listener.earHeight??.82)))*.55)+path.routeExtra;
- const distanceFalloff=1/(1+.16*distance+.115*distance**2);
+ const traffic=item.kind.endsWith('Pass');
+ const distanceFalloff=1/(1+.16*distance+(traffic?.071:.115)*distance**2);
  const distanceCutoff=16000/(1+.09*distance+.035*distance**2);
  const angle=item.angle??0;
  const facing=planarDistance>.01?(-dx*Math.sin(angle)-dz*Math.cos(angle))/planarDistance:1;
@@ -104,12 +105,12 @@ export function acoustics(item,listener,{opened,wallMaterials,rain,time,weather,
  const screenX=isApartment?.93*earX+.37*earZ:.835*earX-.55*earZ;
  const pan=clamp(screenX/(1.25+Math.hypot(earX,earZ)*.58)*.9,-.83,.83);
  let environment=item.presence??1;
- if(item.kind==='windowRain')environment=rain?(!item.glassWall&&opened?.24:1):0;
+ if(item.kind==='windowRain')environment=rain?.60*(!item.glassWall&&opened?.24:1):0;
  if(item.kind==='thunder')environment=weather==='storm'?1:0;
  if(outdoorRoom(item.room))environment*=1-muffling*.73;
  if(item.kind==='bird'&&weather==='storm')environment=.32;
  if(item.kind==='air')environment={night:.32,dusk:.68,morning:1,day:.80}[time]*(rain?.44:1)*(weather==='windy'?2.9:1);
- const level=item.muted?0:item.volume*path.transmission*environment*(1-offAxis*.55);
+ const level=item.muted||!isPowered(item)?0:item.volume*path.transmission*environment*(1-offAxis*.55);
  const direct=level*distanceFalloff;
  const roomMix=spaces.reduce((sum,[room,weight])=>sum+weight*roomAcoustics[room].level*
   (outdoorRoom(room)?1-.86*snowCover:1)*(item.room===room?1:.44),0);
@@ -142,7 +143,7 @@ function outdoorRain(item,listener,opened,wallMaterials,rain,path){
   exposure=clamp(path.transmission*.61,.12,.43);
   cutoff=clamp(path.cutoff*.82,850,6500);
  }
- const gain=rain&&!item.muted?item.volume*exposure:0;
+ const gain=rain&&!item.muted?item.volume*exposure*(outdoorRoom(listener.room)?.61:.53):0;
  return {gain,cutoff,pan,indirect:outdoorRoom(listener.room)?0:gain*.055};
 }
 

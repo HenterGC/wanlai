@@ -39,7 +39,7 @@ export function walkable(x,z,items=[]){
  }
  if(furniture.some(r=>blocks(x,z,r)))return false;
  return !items.some(item=>{
-  const size={bench:[1.22,.43],bicycle:[.42,1.25],bucket:[.50,.50],fan:[.36,.36],plant:[.35,.35],speaker:[.32,.32]}[item.kind];
+  const size={bench:[1.22,.43],bicycle:[.42,1.25],bucket:[.50,.50],fan:[.36,.36],plant:[.35,.35],speaker:[.32,.32],fridge:[.57,.60],fountain:[.46,.46]}[item.kind];
   return size&&blocks(x,z,{...item,w:size[0],d:size[1]});
  });
 }
@@ -256,7 +256,7 @@ export function createNeighborhoodLife(random=Math.random){
   const age=clock-from,duration=travel/speed,progress=age/duration;
   if(progress>=1){active=null;next=clock+16+random()*23;return null;}
   const animal=kind==='cat'||kind==='dog';
-  const pose={kind,age,x:direction*(progress*travel-travel/2),z:profile.z+(animal?Math.sin(age*2.5)*.065:direction*.20),
+  const pose={kind,age,at:from,duration,x:direction*(progress*travel-travel/2),z:profile.z+(animal?Math.sin(age*2.5)*.065:direction*.20),
    y:profile.y+layout.outdoorGround.y+.474,angle:direction*Math.PI/2,presence:Math.min(1,progress*6,(1-progress)*6)};
   if(!active.called&&progress>=profile.callAt){
    active.called=true;emit(pose,animal?1.7:duration);

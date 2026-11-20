@@ -1,5 +1,5 @@
 import {animate,canvas,changeWall,pick,previewItem,removeItem,syncItem,highlightInteraction,lightFixtures,addFootprint} from './scene.js';
-import {catalog,connections,exteriorGlassWalls,itemCategories,layout,roomNames,walkTargets,streetPoint,restingSpots,isApartment,outdoorRoom} from './layout.js';
+import {catalog,connections,exteriorGlassWalls,itemCategories,layout,roomNames,walkTargets,streetPoint,restingSpots,isApartment,outdoorRoom,hasPower,isPowered} from './layout.js';
 import {SoundHouse} from './audio.js';
 import {weatherProfiles} from './weather.js';
 import {createActivity,activityProfiles} from './activity.js';
@@ -32,7 +32,7 @@ sceneSelect.onchange=()=>{
 };
 const walker=createWalker(walkTargets[layout.spawn]),street=createStreetLife(),skyLife=createSkyLife(),neighborhood=createNeighborhoodLife();
 const streetWalker={id:'street-passer',kind:'passer',room:'yard',x:0,z:7.02,y:-.45,volume:.80,ambient:true};
-const streetTraffic=Object.fromEntries(Object.entries({cat:.72,dog:.65,carPass:1.5,bikePass:1.1,scooterPass:.98,vanPass:1.46}).map(([kind,volume])=>
+const streetTraffic=Object.fromEntries(Object.entries({cat:.80,dog:.75,carPass:2.15,bikePass:1.65,scooterPass:1.58,vanPass:2.04}).map(([kind,volume])=>
  [kind,{id:'street-'+kind,kind,room:'yard',x:0,y:0,z:8,volume,presence:0,ambient:true}]));
 const skyBird={id:'sky-bird',kind:'bird',room:'yard',x:0,y:4,z:-2,volume:.72,presence:0,ambient:true};
 const skyPlane={id:'sky-plane',kind:'plane',room:'yard',x:0,y:7,z:-7,volume:1.4,presence:0,ambient:true};
@@ -80,7 +80,8 @@ const showPlay=(playing,event)=>{
  const el=$('#play');el.textContent=playing?'Ⅱ　暂停试听':audio.ctx?'▶　继续试听':'▶　开始试听';
  press(el,playing);
  if(event==='default-failed')note('默认录音无法加载，已保留合成声音。');
- if(event==='default-loaded')renderEditor();
+ if(event==='broadcast-failed')note('电视节目加载失败，可在电视编辑中替换录音。');
+ if(event==='default-loaded'){renderEditor();renderSources();}
 };
 const audio=new SoundHouse(showPlay);
 const materials={brick:['砖','厚重偏闷'],wood:['木','更通透'],glass:['玻璃','偏亮清脆']};
@@ -313,7 +314,7 @@ function renderSources(){
   pickButton.dataset.itemId=item.id;
   press(pickButton,state.selected===item.id);
   const track=audio.tracks.get(item.id);
-  const info=(item.placeName??roomNames[item.room])+(track?.filename?' · 本地/项目录音':'');
+  const info=(item.placeName??roomNames[item.room])+(hasPower(item.kind)?(isPowered(item)?' · 开启':' · 关闭'):'')+(track?.filename?' · 本地/项目录音':'');
   pickButton.append(put('small',info));
   row.append(pickButton);
   if(catalog[item.kind].sound){
@@ -330,6 +331,12 @@ function renderEditor(){
  if(!item)return;
  $('#edit-title').textContent=itemName(item)+' · 编辑';
  const virtual=['air','rain','thunder','windowRain'].includes(item.kind);
+ if(hasPower(item.kind)){
+  const power=button(isPowered(item)?'关闭'+catalog[item.kind].name:'开启'+catalog[item.kind].name,()=>togglePower(item));
+  press(power,isPowered(item));root.append(power);
+ }else if(['doorbell','keyboard'].includes(item.kind)){
+  root.append(button(item.kind==='doorbell'?'按门铃':'敲键盘',()=>triggerProp(item)));
+ }
  if(catalog[item.kind].sound){
   const track=audio.tracks.get(item.id);
   const caption=put('label','音量');const input=put('input');
@@ -341,7 +348,7 @@ function renderEditor(){
   const label=put('label','替换录音');
   label.append(file);root.append(label);
   const recordedLabel={'tv-culture.mp3':'中国新闻网 · 真人新闻轮播','dog-bark.mp3':'真实狗叫录音'};
-  const asset=put('p',recordedLabel[track?.filename]||track?.filename||'原创合成试听音');asset.title=asset.textContent;asset.style.overflowWrap='anywhere';root.append(asset);
+  const asset=put('p',recordedLabel[track?.filename]||track?.filename||(item.kind==='tv'?'项目内置真人新闻录音':'原创合成试听音'));asset.title=asset.textContent;asset.style.overflowWrap='anywhere';root.append(asset);
   file.onchange=async()=>{
    const chosen=file.files?.[0];if(!chosen)return;
    try{
@@ -361,7 +368,7 @@ function renderEditor(){
     Object.assign(field,{type:'number',min:'0',max:String(track.buffer.duration),step:'.001',value:String(Number(value.toFixed(6)))});
     label.append(field);range.append(label);return field;
    }
-   const eventSound=Boolean(activityProfiles[item.kind])||['bucket','chime','pan'].includes(item.kind);
+   const eventSound=Boolean(activityProfiles[item.kind])||['bucket','chime','doorbell','keyboard'].includes(item.kind);
    const from=timeField('起点（秒）',track.start),to=timeField('终点（秒）',track.end);
    root.append(range,button(eventSound?'应用触发片段':'应用循环片段',()=>{
     try{
@@ -395,7 +402,7 @@ function renderEditor(){
   root.append(row);
  }
 }
-const placementSize={tv:.42,pan:.24,radio:.15,lamp:.13,plant:.17,speaker:.17,fan:.21,bench:.37,bicycle:.27,bucket:.24,person:.18,dog:.17,cat:.15,bird:.10,clock:.12,chime:.10};
+const placementSize={tv:.42,pan:.24,radio:.15,lamp:.13,plant:.17,speaker:.17,fan:.21,bench:.37,bicycle:.27,turntable:.19,kettle:.13,fountain:.23,fridge:.28,doorbell:.09,keyboard:.16,bucket:.24,person:.18,dog:.17,cat:.15,bird:.10,clock:.12,chime:.10};
 const placementHint=()=>$('#placement-text');
 let placementError='';
 function blockedPlacement(point,placing){
@@ -548,10 +555,23 @@ canvas.addEventListener('pointerleave',()=>{
  highlightInteraction(null);
  if(state.placing&&!state.placing.touch)stagePlacement(null);
 });
-async function cook(item){
+function propNotice(message){
+ note(message);
+ const notice=$('#scene-notice');
+ clearTimeout(noticeTimer);notice.textContent=message;notice.hidden=false;
+ noticeTimer=setTimeout(()=>{notice.hidden=true;},2100);
+}
+async function togglePower(item){
+ item.powered=!isPowered(item);
+ const on=item.powered;
+ updateSound();renderSources();renderEditor();saveNow();
+ propNotice(catalog[item.kind].name+(on?'已开启':'已关闭'));
+ if(on&&!audio.running&&!play.disabled)await play.onclick();
+}
+async function triggerProp(item){
  if(!audio.running&&!play.disabled)await play.onclick();
  if(item.activity&&sceneClock<item.activity.at+item.activity.duration)return;
- const duration=audio.hit(item.id,.98,{duration:9.2,rateSpread:0});
+ const duration=audio.hit(item.id,.94,{duration:item.kind==='doorbell'?1.65:2.45,rateSpread:.016});
  if(duration)item.activity={at:sceneClock,duration};
 }
 canvas.addEventListener('click',event=>{
@@ -567,7 +587,10 @@ canvas.addEventListener('click',event=>{
  }
  if(hit.item){
   const item=items.get(hit.item);
-  if(item?.kind==='pan'&&!event.shiftKey){cook(item);return;}
+  if(item&&!event.shiftKey){
+   if(hasPower(item.kind)){togglePower(item);return;}
+   if(['doorbell','keyboard'].includes(item.kind)){triggerProp(item);return;}
+  }
   selectItem(hit.item,'objects');return;
  }
  if(hit.wall){
@@ -637,10 +660,11 @@ animate(()=>state,id=>audio.hit(id,.88),(dt,now)=>{
  state.traffic=neighborhood(dt,state.weather,(pose,duration)=>{
   const track=streetTraffic[pose.kind];
   Object.assign(track,pose);audio.update(state);
-  audio.hit(track.id,.92,{duration,rateSpread:0,randomStart:pose.kind==='dog',matchDuration:pose.kind.endsWith('Pass')});
+  if(!pose.kind.endsWith('Pass'))audio.hit(track.id,.92,{duration,rateSpread:0,randomStart:pose.kind==='dog'});
  });
  if(state.traffic)Object.assign(streetTraffic[state.traffic.kind],state.traffic);
  if(previousTraffic&&!state.traffic)streetTraffic[previousTraffic.kind].presence=0;
+ audio.syncVehicle(state.traffic?.kind.endsWith('Pass')?state.traffic:null);
  state.flight=skyLife(dt,state,(pose,duration)=>{
   const source=pose.kind==='bird'?skyBird:skyPlane;
   Object.assign(source,pose);audio.update(state);

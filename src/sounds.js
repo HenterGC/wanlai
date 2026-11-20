@@ -338,10 +338,68 @@ function streetVehicle(ctx,kind){
    (.049*sine(1134,t)+.026*sine(1806,t)));
  });
 }
-export const oneShots=new Set(['bucket','chime','passer','pan','plane','carPass','bikePass','scooterPass','vanPass']);
+function appliance(ctx,kind){
+ const duration=kind==='fountain'?19:12;
+ return render(ctx,duration,{kettle:501,fridge:402,fountain:1937}[kind],(out,sr,random)=>{
+  const a=coefficient(160,sr),b=coefficient(2460,sr),c=coefficient(5100,sr);
+  let low=0,mid=0,top=0;
+  for(let i=0;i<out.length;i++){
+   const t=i/sr,n=random()*2-1;
+   low+=a*(n-low);mid+=b*(n-mid);top+=c*(n-top);
+   const motion=.88+.09*sine(.43,t)+.06*sine(.83,t);
+   if(kind==='fridge'){
+    out[i]=motion*(.077*sine(93,t)+.032*sine(186,t)+.012*sine(279,t)+.045*low);
+   }else if(kind==='kettle'){
+    const boil=.61+.27*sine(.111,t)+.12*sine(.42,t);
+    out[i]=boil*(.067*low+.091*(mid-low)+.060*(top-mid))+
+      .013*Math.max(0,sine(.15,t))*sine(1734+15*sine(.54,t),t);
+   }else out[i]=motion*(.024*low+.053*(mid-low)+.040*(top-mid));
+  }
+  if(kind!=='fridge')for(let at=.04;at<duration;at+=.033+random()*.24){
+   rainDrop(out,sr,at,random,{
+    frequency:(kind==='fountain'?1800:650)+random()*2200,
+    level:(kind==='fountain'?.075:.043)+random()*.08,decay:50+random()*105,
+   });
+  }
+ },{loop:true});
+}
+function vinyl(ctx){
+ const song=speakerMusic(ctx),sr=song.sampleRate,samples=song.getChannelData(0);
+ return render(ctx,song.duration,6475,(out,sampleRate,random)=>{
+  let low=0;
+  const filter=coefficient(3150,sampleRate);
+  for(let i=0;i<out.length;i++){
+   low+=filter*((samples[i%samples.length]??0)-low);
+   const crackle=random()>.987?(random()-.5)*.082:0;
+   out[i]=low*.78+crackle;
+  }
+ },{loop:true});
+}
+function tabletopTap(ctx,kind){
+ const bell=kind==='doorbell',duration=bell?1.7:2.5;
+ return render(ctx,duration,bell?7711:389,(out,sr,random)=>{
+  if(bell){
+   for(const [at,pitch] of [[.02,887],[.42,655]])addEvent(out,sr,at,1.22,t=>
+    (1-Math.exp(-t*1700))*Math.exp(-t*5.9)*(.18*sine(pitch,t)+.073*sine(pitch*2.50,t)));
+  }else{
+   for(let at=.025;at<2.3;at+=.074+random()*.13){
+    const pitch=180+random()*180,amp=.07+random()*.19;
+    let click=0;
+    addEvent(out,sr,at,.11,t=>{
+     const noise=random()*2-1;click+=.53*(noise-click);
+     return amp*(1-Math.exp(-t*1200))*Math.exp(-t*69)*(.60*click+.27*sine(pitch,t));
+    });
+   }
+  }
+ });
+}
+export const oneShots=new Set(['bucket','chime','passer','plane','carPass','bikePass','scooterPass','vanPass','doorbell','keyboard']);
 export function synthesize(ctx,kind,weather='rain'){
  if(kind==='rain')return rain(ctx,weather);
  if(kind==='pan')return skillet(ctx);
+ if(kind==='turntable')return vinyl(ctx);
+ if(kind==='doorbell'||kind==='keyboard')return tabletopTap(ctx,kind);
+ if(['kettle','fountain','fridge'].includes(kind))return appliance(ctx,kind);
  if(kind==='tv')return radio(ctx);
  if(kind==='radio')return radio(ctx);
  if(kind==='speaker')return speakerMusic(ctx);

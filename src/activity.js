@@ -2,7 +2,6 @@
 export const activityProfiles={
  speaker:{first:[1.6,4.6],gap:[5,12],duration:[7,13],strength:[.76,.97],randomStart:true,rateSpread:0},
  cat:{first:[3.1,7],gap:[12,23],duration:[.75,1.18],strength:[.56,.78]},
- tv:{first:[1.8,3.8],gap:[5,13],duration:[5,10],strength:[.72,.94],randomStart:true,rateSpread:0},
  radio:{first:[2.0,5.1],gap:[5.5,13],duration:[5,9.5],strength:[.72,.95],randomStart:true,rateSpread:.007},
  person:{first:[1.0,3.7],gap:[5.5,14],duration:[1.75,2.45],strength:[.71,1.04]},
  dog:{first:[1.7,4.5],gap:[9,23],duration:[2.0,3.4],strength:[.56,.85],randomStart:true},
