@@ -210,3 +210,33 @@ export function createSkyLife(random=Math.random){
   return pose;
  };
 }
+
+const neighborhoodProfiles={
+ carPass:{speed:3.65,z:8.01,y:-.455,callAt:0},
+ bikePass:{speed:2.56,z:7.61,y:-.455,callAt:0},
+ cat:{speed:2.19,z:6.92,y:-.437,callAt:.45},
+ dog:{speed:2.65,z:6.83,y:-.437,callAt:.40},
+};
+export function createNeighborhoodLife(random=Math.random){
+ let clock=0,next=8+random()*8,active=null,previous;
+ return (dt,emit)=>{
+  clock+=dt;
+  if(!active&&clock>=next){
+   const choices=Object.keys(neighborhoodProfiles).filter(kind=>kind!==previous);
+   const kind=choices[Math.floor(random()*choices.length)];
+   active={kind,profile:neighborhoodProfiles[kind],from:clock,direction:random()<.5?-1:1,called:false};
+   previous=kind;
+  }
+  if(!active)return null;
+  const {kind,profile,from,direction}=active;
+  const age=clock-from,duration=22/profile.speed,progress=age/duration;
+  if(progress>=1){active=null;next=clock+16+random()*23;return null;}
+  const animal=kind==='cat'||kind==='dog';
+  const pose={kind,age,x:direction*(progress*22-11),z:profile.z+(animal?Math.sin(age*2.5)*.065:direction*.20),
+   y:profile.y,angle:direction*Math.PI/2,presence:Math.min(1,progress*6,(1-progress)*6)};
+  if(!active.called&&progress>=profile.callAt){
+   active.called=true;emit(pose,animal?1.7:duration);
+  }
+  return pose;
+ };
+}

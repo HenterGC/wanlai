@@ -1,8 +1,8 @@
 export const roomNames={bed:'卧室',living:'客厅',kitchen:'厨房',yard:'庭院'};
 export const catalog=Object.fromEntries([
  ['tv','电视','table'],['pan','炒锅','table'],['chime','风铃','hang'],['radio','收音机','table'],
- ['fan','风扇','floor'],['clock','挂钟','hang'],['bucket','铁桶','floor'],['plant','盆栽','floor'],
- ['passer','路过脚步','floor'],['plane','远处飞机','floor'],['rain','庭院雨声','floor'],['air','环境底声','floor'],['thunder','远雷','floor'],['windowRain','雨打玻璃','floor'],
+ ['fan','风扇','floor'],['clock','挂钟','hang'],['bucket','铁桶','floor'],['plant','盆栽','floorOrTable'],
+ ['passer','路过脚步','floor'],['carPass','经过的汽车','floor'],['bikePass','经过的自行车','floor'],['plane','远处飞机','floor'],['rain','庭院雨声','floor'],['air','环境底声','floor'],['thunder','远雷','floor'],['windowRain','雨打玻璃','floor'],
  ['person','散步的人','outdoor'],['dog','小狗','outdoor'],['bird','小鸟','outdoor'],['cat','小猫','outdoor'],
  ['speaker','音响','floorOrTable'],['bench','庭院长椅','outdoor'],['bicycle','自行车','outdoor'],['lamp','台灯','table'],
 ].map(([id,name,surface])=>[id,{name,surface,sound:!['plant','bench','bicycle','lamp'].includes(id)}]));
@@ -24,6 +24,8 @@ export const layout={
   {id:'path',name:'门前小径',room:'yard',x:-2.47,z:5.42,w:4.64,d:2.65,y:-.39},
   {id:'garden',name:'窗外花园',room:'yard',x:5.57,z:2.16,w:2.09,d:5.36,y:-.36},
   {id:'grove',name:'树篱休息区',room:'yard',x:-6.05,z:2.15,w:2.06,d:4.45,y:-.40},
+  {id:'verge',name:'街角草坪',room:'yard',x:2.33,z:5.46,w:3.26,d:1.87,y:-.439},
+  {id:'sideyard',name:'林边空地',room:'yard',x:7.77,z:3.75,w:1.96,d:2.30,y:-.433},
  ],
  rooms:[
  ['living',-2.5,-2.3,5,4.6,0xa87556],['kitchen',2.25,-2.3,4.5,4.6,0x96786c],
@@ -54,10 +56,16 @@ export const layout={
  ['yard',-1.47,5.48,.65,.62,.10,-.39,'门前小径'],
  ['yard',5.58,3.77,.76,.65,.18,-.36,'窗外花园'],
  ].map(([room,x,z,w,d,y,ground=0,placeName])=>({room,x,z,w,d,y,ground,placeName})),
+ // Tops of existing furniture, kept separate from the tables drawn by the scene.
+ displaySurfaces:[
+  {room:'bed',x:3.365,z:.49,w:1.12,d:.56,y:.653,placeName:'卧室斗柜'},
+  {room:'living',x:-.76,z:-4.42,w:.78,d:.38,y:2.15,placeName:'客厅置物架'},
+  {room:'yard',x:-5.72,z:3.04,w:.35,d:.35,y:-.072,placeName:'树篱边树墩'},
+ ],
  hooks:[
  ['yard',-2.08,2.04,.59],['yard',-1.35,2.04,.59],['bed',4.35,1.93,1.64,Math.PI/2],
  ['living',-4.15,2.22,-4.49],['kitchen',3.04,2.28,-4.49],
- ].map(([room,x,y,z,angle=0])=>({room,x,y,z,angle})),
+ ].map(([room,x,y,z,angle=0,placeName])=>({room,x,y,z,angle,placeName})),
  drip:{x:-1.18,z:1.16,room:'yard'},
 };
 export const connections=[

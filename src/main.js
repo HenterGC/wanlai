@@ -4,22 +4,23 @@ import {SoundHouse} from './audio.js';
 import {weatherProfiles} from './weather.js';
 import {createActivity,activityProfiles} from './activity.js';
 import {periods,presets,speeds,periodAt,formatTime,wrapMinutes} from './time.js';
-import {createWalker,createStreetLife,createSkyLife,groundAt} from './walk.js';
+import {createWalker,createStreetLife,createSkyLife,createNeighborhoodLife,groundAt} from './walk.js';
 const $=(selector)=>document.querySelector(selector);
 const put=(tag,text)=>{const node=document.createElement(tag);if(text)node.textContent=text;return node;};
 const option=(value,name)=>new Option(name,value);
 const button=(text,handler)=>{const el=put('button',text);el.type='button';el.addEventListener('click',handler);return el;};
 const press=(el,on)=>el.setAttribute('aria-pressed',String(on));
 const items=new Map(layout.starting.map(item=>[item.id,{...item}]));
-const walker=createWalker(walkTargets.bed),street=createStreetLife(),skyLife=createSkyLife();
+const walker=createWalker(walkTargets.bed),street=createStreetLife(),skyLife=createSkyLife(),neighborhood=createNeighborhoodLife();
 const streetWalker={id:'street-passer',kind:'passer',room:'yard',x:0,z:7.02,y:-.45,volume:.80,ambient:true};
-const streetDog={id:'street-dog',kind:'dog',room:'yard',x:6.7,z:5.5,y:-.28,volume:.40,ambient:true};
+const streetTraffic=Object.fromEntries(Object.entries({cat:.72,dog:.65,carPass:1.5,bikePass:1.1}).map(([kind,volume])=>
+ [kind,{id:'street-'+kind,kind,room:'yard',x:0,y:0,z:8,volume,presence:0,ambient:true}]));
 const skyBird={id:'sky-bird',kind:'bird',room:'yard',x:0,y:4,z:-2,volume:.72,presence:0,ambient:true};
 const skyPlane={id:'sky-plane',kind:'plane',room:'yard',x:0,y:7,z:-7,volume:1.4,presence:0,ambient:true};
-for(const item of [streetWalker,streetDog,skyBird,skyPlane])items.set(item.id,item);
+for(const item of [streetWalker,skyBird,skyPlane,...Object.values(streetTraffic)])items.set(item.id,item);
 let seatIntent=null,rest=null;
 const state={
- items,wallMaterials:new Map(),listener:walker.pose,passer:null,flight:null,snowCover:0,lightOverrides:new Map(),
+ items,wallMaterials:new Map(),listener:walker.pose,passer:null,traffic:null,flight:null,snowCover:0,lightOverrides:new Map(),
  opened:false,lights:{bed:true,living:true,kitchen:true,yard:true},time:'night',minute:presets.night,timeRunning:false,timeSpeed:120,weather:'rain',rain:true,audioPlaying:false,selected:null,placing:null,bucket:null,
 };
 let nextId=0,wall='bed-out',wallScope='all',candidate=null,noticeTimer;
@@ -35,7 +36,7 @@ const showPlay=(playing,event)=>{
 const audio=new SoundHouse(showPlay);
 const materials={brick:['砖','厚重偏闷'],wood:['木','更通透'],glass:['玻璃','偏亮清脆']};
 
-const surfaceText={floorOrTable:'点击空地或桌面摆放',outdoor:'点击任一室外空地摆放',floor:'点击空地摆放',table:'点击任一桌面或台面摆放',hang:'点击屋檐、窗框或墙上的金色挂钩'};
+const surfaceText={floorOrTable:'点地面、桌面或架面摆放',outdoor:'点庭院、草地、小径或街边摆放',floor:'点击空地摆放',table:'点桌面、台面或置物架摆放',hang:'点场景里的金色挂点'};
 const sounds=['tv','pan','chime','rain','windowRain','air'];
 const wallSelect=$('#wall'),scopeSelect=$('#wall-scope'),weatherSelect=$('#weather-select');
 const weatherGroups=new Map();
@@ -352,7 +353,7 @@ function place(event,point){
  const placing=state.placing;
  if(point)candidate=point;else updatePreview(event,false);
  if(!candidate){note('这个位置无法放置。'+surfaceText[catalog[placing.kind].surface]+'。');return;}
- if(candidate.y<.2&&catalog[placing.kind].surface!=='hang'&&
+ if(candidate.y<=groundAt(candidate.x,candidate.z).y+.12&&catalog[placing.kind].surface!=='hang'&&
     Math.hypot(candidate.x-state.listener.x,candidate.z-state.listener.z)<.34){
   note('这儿有人站着，换个落点。');return;
  }
@@ -427,7 +428,7 @@ canvas.addEventListener('place-drip',()=>{
 });
 canvas.addEventListener('pointermove',event=>{if(state.placing){highlightInteraction(null);updatePreview(event);}else highlightInteraction(event);});
 canvas.addEventListener('pointerdown',event=>{if(state.placing)updatePreview(event);});
-canvas.addEventListener('pointerleave',()=>{highlightInteraction(null);if(state.placing)previewItem('',null);});
+canvas.addEventListener('pointerleave',()=>{highlightInteraction(null);if(state.placing)previewItem(state.placing.kind,null);});
 async function cook(item){
  if(!audio.running&&!play.disabled)await play.onclick();
  if(item.activity&&sceneClock<item.activity.at+item.activity.duration)return;
@@ -502,10 +503,18 @@ animate(()=>state,id=>audio.hit(id,.88),(dt,now)=>{
  },()=>{
   if(!dogEnabled)return;
   const dog=Array.from(items.values()).find(item=>item.kind==='dog'&&!item.muted&&!item.ambient&&Math.hypot(item.x-streetWalker.x,item.z-streetWalker.z)<4);
-  audio.hit(dog?.id??streetDog.id,.74,{duration:2.2,randomStart:true});
+  if(dog)audio.hit(dog.id,.74,{duration:2.2,randomStart:true});
  });
  if(state.passer)Object.assign(streetWalker,state.passer);
  else streetWalker.presence=0;
+ const previousTraffic=state.traffic;
+ state.traffic=neighborhood(dt,(pose,duration)=>{
+  const track=streetTraffic[pose.kind];
+  Object.assign(track,pose);audio.update(state);
+  audio.hit(track.id,.92,{duration,rateSpread:0,randomStart:pose.kind==='dog'});
+ });
+ if(state.traffic)Object.assign(streetTraffic[state.traffic.kind],state.traffic);
+ if(previousTraffic&&!state.traffic)streetTraffic[previousTraffic.kind].presence=0;
  state.flight=skyLife(dt,state,(pose,duration)=>{
   const source=pose.kind==='bird'?skyBird:skyPlane;
   Object.assign(source,pose);audio.update(state);
@@ -513,7 +522,7 @@ animate(()=>state,id=>audio.hit(id,.88),(dt,now)=>{
  });
  if(state.flight)Object.assign(state.flight.kind==='bird'?skyBird:skyPlane,state.flight);
  else {skyBird.presence=0;skyPlane.presence=0;}
- if(((moved||state.passer||state.flight||Math.abs(nextSnow-state.snowCover)>.005)&&now-lastSound>.064)||(wasMoving&&!moved)){
+ if(((moved||state.passer||state.flight||state.traffic||Math.abs(nextSnow-state.snowCover)>.005)&&now-lastSound>.064)||(wasMoving&&!moved)||(previousTraffic&&!state.traffic)){
   lastSound=now;audio.update(state);
  }
  wasMoving=moved;

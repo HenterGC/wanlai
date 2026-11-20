@@ -29,16 +29,16 @@ function addEvent(data,sr,at,duration,sample){
 }
 export const rainTextures={
  drizzle:{
-  seed:1511,wash:[.004,.021,.038],gap:[.09,.25],drop:[.038,.10],
-  decay:[105,196],tone:[1200,4800],splash:0,glassGap:[.28,1.25],
+  seed:1511,wash:[.0014,.0065,.011],gap:[.15,.43],drop:[.016,.038],
+  decay:[105,196],tone:[1200,4800],splash:0,glassGap:[.48,1.65],glassLevel:[.012,.030],
  },
  rain:{
-  seed:771,wash:[.024,.077,.102],gap:[.030,.084],drop:[.055,.15],
-  decay:[62,148],tone:[590,3900],splash:.24,glassGap:[.081,.47],
+  seed:771,wash:[.012,.035,.043],gap:[.041,.111],drop:[.034,.095],
+  decay:[62,148],tone:[590,3900],splash:.11,glassGap:[.12,.54],glassLevel:[.022,.063],
  },
  storm:{
   seed:9923,wash:[.070,.135,.154],gap:[.009,.034],drop:[.078,.21],
-  decay:[43,111],tone:[340,3200],splash:.70,glassGap:[.031,.16],
+  decay:[43,111],tone:[340,3200],splash:.70,glassGap:[.031,.16],glassLevel:[.079,.10],
  },
 };
 function rainDrop(out,sr,at,random,{level,decay,frequency,glass=false}){
@@ -263,7 +263,7 @@ function glassRain(ctx,weather){
   const [minimum,spread]=style.glassGap;
   for(let at=.07;at<duration;at+=minimum+random()**.85*spread){
    const frequency=870+random()*3150;
-   const level=(weather==='storm'?.079:.040)+random()**2*.10;
+   const level=style.glassLevel[0]+random()**2*style.glassLevel[1];
    rainDrop(out,sr,at,random,{level,frequency,decay:92+random()*130,glass:true});
    if(random()<style.splash*.47)rainDrop(out,sr,at+.018+random()*.052,random,{
     level:level*.37,frequency:frequency*.72,decay:135,glass:true,
@@ -309,7 +309,25 @@ function barkFallback(ctx){
   }
  });
 }
-export const oneShots=new Set(['bucket','chime','passer','pan','plane']);
+function streetVehicle(ctx,car){
+ const duration=car?6.5:9;
+ return render(ctx,duration,car?2183:8713,(out,sr,random)=>{
+  const a=coefficient(car?135:460,sr),b=coefficient(car?2100:3450,sr);
+  let low=0,mid=0,engine=0,ticks=0;
+  for(let i=0;i<out.length;i++){
+   const t=i/sr,phase=t/duration,n=random()*2-1;
+   low+=a*(n-low);mid+=b*(n-mid);
+   engine+=TAU*(car?63-15*phase:19-3*phase)/sr;
+   ticks+=TAU*(26-6*phase)/sr;
+   const level=Math.min(1,t*2.8,(duration-t)*2);
+   out[i]=level*(car?.15*low+.082*(mid-low)+.041*Math.sin(engine)+.023*Math.sin(engine*2):
+    .034*mid+.075*(mid-low)*(.20+.80*Math.max(0,Math.sin(ticks))**10));
+  }
+  if(!car)addEvent(out,sr,2.9,.60,t=>(1-Math.exp(-t*1500))*Math.exp(-t*9)*
+   (.049*sine(1134,t)+.026*sine(1806,t)));
+ });
+}
+export const oneShots=new Set(['bucket','chime','passer','pan','plane','carPass','bikePass']);
 export function synthesize(ctx,kind,weather='rain'){
  if(kind==='rain')return rain(ctx,weather);
  if(kind==='pan')return skillet(ctx);
@@ -323,6 +341,7 @@ export function synthesize(ctx,kind,weather='rain'){
  if(kind==='dog')return barkFallback(ctx);
  if(kind==='thunder')return thunder(ctx);
  if(kind==='plane')return airplane(ctx);
+ if(kind==='carPass'||kind==='bikePass')return streetVehicle(ctx,kind==='carPass');
  if(kind==='windowRain')return glassRain(ctx,weather);
  if(oneShots.has(kind))return strike(ctx,kind==='bucket');
  return ambient(ctx,kind==='fan');

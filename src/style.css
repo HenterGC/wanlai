@@ -41,3 +41,5 @@
 .clock-done{background:#76dfd3;color:#102629;border-color:transparent;font-weight:750}
 #position.walking{color:#ddf4d9}#light-buttons button[aria-pressed=mixed]{border-color:#6ca89b;color:#adf0d9} 
 #stand{min-height:30px;padding:4px 9px;pointer-events:auto;background:#234248;border-color:#6a9d94;color:#d6f4ee}
+
+#placement{pointer-events:none}#placement button{pointer-events:auto}
