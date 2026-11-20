@@ -9,6 +9,6 @@ export function programForWeather(weather,episode){
  if(episode%2===1)return tvPrograms.general;
  if(weather==='snow'||weather==='heavySnow')return tvPrograms.snow;
  if(weather==='storm')return tvPrograms.storm;
- if(['drizzle','rain'].includes(weather))return tvPrograms.rain;
+ if(['drizzle','rain','sunshower','sleet'].includes(weather))return tvPrograms.rain;
  return tvPrograms.general;
 }

@@ -13,7 +13,7 @@ const press=(el,on)=>el.setAttribute('aria-pressed',String(on));
 const items=new Map(layout.starting.map(item=>[item.id,{...item}]));
 const walker=createWalker(walkTargets.bed),street=createStreetLife(),skyLife=createSkyLife(),neighborhood=createNeighborhoodLife();
 const streetWalker={id:'street-passer',kind:'passer',room:'yard',x:0,z:7.02,y:-.45,volume:.80,ambient:true};
-const streetTraffic=Object.fromEntries(Object.entries({cat:.72,dog:.65,carPass:1.5,bikePass:1.1}).map(([kind,volume])=>
+const streetTraffic=Object.fromEntries(Object.entries({cat:.72,dog:.65,carPass:1.5,bikePass:1.1,scooterPass:.98,vanPass:1.46}).map(([kind,volume])=>
  [kind,{id:'street-'+kind,kind,room:'yard',x:0,y:0,z:8,volume,presence:0,ambient:true}]));
 const skyBird={id:'sky-bird',kind:'bird',room:'yard',x:0,y:4,z:-2,volume:.72,presence:0,ambient:true};
 const skyPlane={id:'sky-plane',kind:'plane',room:'yard',x:0,y:7,z:-7,volume:1.4,presence:0,ambient:true};
@@ -323,39 +323,64 @@ function renderEditor(){
   root.append(row);
  }
 }
-function updatePreview(event,showLabel=true){
- const placing=state.placing;if(!placing)return;
- candidate=pick(event,true,placing.kind);
- if(candidate){
-  candidate={...candidate,angle:candidate.angle??items.get(placing.id)?.angle??0};
-  previewItem(placing.kind,candidate);
-  if(showLabel)$('#placement-text').textContent=catalog[placing.kind].name+' · '+(candidate.placeName??roomNames[candidate.room])+'，点击放好';
- }else{
-  previewItem(placing.kind,null);
-  if(showLabel)$('#placement-text').textContent=surfaceText[catalog[placing.kind].surface];
+const placementSize={tv:.42,pan:.24,radio:.15,lamp:.13,plant:.17,speaker:.17,fan:.21,bench:.37,bicycle:.27,bucket:.24,person:.18,dog:.17,cat:.15,bird:.10,clock:.12,chime:.10};
+const placementHint=()=>$('#placement-text');
+let placementError='';
+function blockedPlacement(point,placing){
+ const {x,y,z,room}=point;
+ const hanging=catalog[placing.kind].surface==='hang';
+ if(!hanging&&y<=groundAt(x,z).y+.12&&Math.hypot(x-state.listener.x,z-state.listener.z)<.34)
+  return '这儿有人站着，换个落点。';
+ const radius=placementSize[placing.kind];
+ for(const item of items.values()){
+  if(item.ambient||item.id===placing.id||item.room!==room||!placementSize[item.kind]||Math.abs(item.y-y)>.22)continue;
+  if(Math.hypot(item.x-x,item.z-z)<radius+placementSize[item.kind])
+   return '这里已经有物品，往旁边挪一点。';
  }
+ return '';
+}
+function stagePlacement(point){
+ const placing=state.placing;
+ candidate=null;
+ placementError=point?.invalid??(point?blockedPlacement(point,placing):'');
+ if(point&&!placementError)candidate={...point,angle:point.angle??items.get(placing.id)?.angle??0};
+ previewItem(placing.kind,candidate);
+ const hint=placementHint();
+ hint.textContent=placementError||(candidate?catalog[placing.kind].name+' · '+(candidate.placeName??roomNames[candidate.room])+(placing.touch?'，确认后放下':'，点击放好'):surfaceText[catalog[placing.kind].surface]);
+ $('#placement').classList.toggle('invalid',Boolean(placementError));
+ const confirm=$('#confirm-placement');
+ confirm.hidden=!placing.touch;
+ confirm.disabled=!candidate;
+}
+function updatePreview(event){
+ const placing=state.placing;
+ if(placing)stagePlacement(pick(event,true,placing.kind));
 }
 function startPlacement(kind,id){
  $('#scene-notice').hidden=true;
- state.placing={kind,id};candidate=null;$('.stage').classList.add('placing');
- const box=$('#placement');box.hidden=false;box.replaceChildren();
- const text=put('span',surfaceText[catalog[kind].surface]);text.id='placement-text';
- box.append(text,button('取消',stopPlacement));
- previewItem(kind,id?items.get(id):null);
- if(matchMedia('(max-width: 820px)').matches)$('.stage').scrollIntoView({behavior:'smooth'});
+ state.placing={kind,id,touch:matchMedia('(pointer: coarse), (max-width: 600px)').matches};
+ candidate=null;placementError='';$('.stage').classList.add('placing');
+ const box=$('#placement');
+ box.hidden=false;box.replaceChildren();box.classList.remove('invalid');
+ const text=put('span',surfaceText[catalog[kind].surface]);text.id='placement-text';text.setAttribute('aria-live','polite');
+ const confirm=button('放这里',()=>place());confirm.id='confirm-placement';confirm.disabled=true;confirm.hidden=!state.placing.touch;
+ box.append(text,confirm,button('取消',stopPlacement));
+ previewItem(kind,null);
+ if(matchMedia('(max-width: 820px)').matches)$('.stage').scrollIntoView({behavior:'instant'});
  note();
 }
 function stopPlacement(){
  if(!state.placing)return;
- state.placing=null;candidate=null;$('.stage').classList.remove('placing');previewItem('',null);$('#placement').hidden=true;
+ state.placing=null;candidate=null;placementError='';$('.stage').classList.remove('placing');previewItem('',null);$('#placement').hidden=true;
 }
 function place(event,point){
  const placing=state.placing;
- if(point)candidate=point;else updatePreview(event,false);
- if(!candidate){note('这个位置无法放置。'+surfaceText[catalog[placing.kind].surface]+'。');return;}
- if(candidate.y<=groundAt(candidate.x,candidate.z).y+.12&&catalog[placing.kind].surface!=='hang'&&
-    Math.hypot(candidate.x-state.listener.x,candidate.z-state.listener.z)<.34){
-  note('这儿有人站着，换个落点。');return;
+ if(point)stagePlacement(point);else if(event)updatePreview(event);
+ if(!candidate){
+  const message=placementError||surfaceText[catalog[placing.kind].surface];
+  placementHint().textContent=message;
+  $('#placement').classList.add('invalid');
+  return;
  }
  const old=items.get(placing.id);
  const entry=old??{id:'item-'+(++nextId),kind:placing.kind,muted:false,volume:placing.kind==='chime'?.42:.78,angle:0};
@@ -424,11 +449,23 @@ canvas.addEventListener('listen-room',event=>{
  else setListener(event.detail);
 });
 canvas.addEventListener('place-drip',()=>{
- if(state.placing?.kind==='bucket')place(null,{...layout.drip,y:0,area:null,placeName:null,angle:items.get(state.placing.id)?.angle??0});
+ if(state.placing?.kind!=='bucket')return;
+ const point={...layout.drip,y:0,area:null,placeName:null};
+ if(state.placing.touch)stagePlacement(point);else place(null,point);
 });
-canvas.addEventListener('pointermove',event=>{if(state.placing){highlightInteraction(null);updatePreview(event);}else highlightInteraction(event);});
-canvas.addEventListener('pointerdown',event=>{if(state.placing)updatePreview(event);});
-canvas.addEventListener('pointerleave',()=>{highlightInteraction(null);if(state.placing)previewItem(state.placing.kind,null);});
+canvas.addEventListener('pointermove',event=>{
+ if(state.placing){highlightInteraction(null);updatePreview(event);}
+ else highlightInteraction(event);
+});
+canvas.addEventListener('pointerdown',event=>{
+ if(!state.placing)return;
+ if(event.pointerType==='touch')state.placing.touch=true;
+ updatePreview(event);
+});
+canvas.addEventListener('pointerleave',()=>{
+ highlightInteraction(null);
+ if(state.placing&&!state.placing.touch)stagePlacement(null);
+});
 async function cook(item){
  if(!audio.running&&!play.disabled)await play.onclick();
  if(item.activity&&sceneClock<item.activity.at+item.activity.duration)return;
@@ -436,7 +473,7 @@ async function cook(item){
  if(duration)item.activity={at:sceneClock,duration};
 }
 canvas.addEventListener('click',event=>{
- if(state.placing){place(event);return;}
+ if(state.placing){if(!state.placing.touch)place(event);return;}
  const hit=pick(event);
  if(!hit)return;
  if(hit.window){toggleWindow();return;}
@@ -480,7 +517,8 @@ animate(()=>state,id=>audio.hit(id,.88),(dt,now)=>{
  state.snowCover+=(nextSnow-state.snowCover)*(1-Math.exp(-dt*.64));
  const walked=walker.tick(dt,(point,angle,side)=>{
   const surface=footSurface(point);
-  audio.footstep(surface,false,side);
+  const behind=groundAt(point.x-Math.sin(angle)*.13,point.z-Math.cos(angle)*.13);
+  audio.footstep(surface,false,side,footSurface(behind));
   if(surface==='snow')addFootprint(point,angle,side,now);
  });
  const moved=updateRest(dt)||walked;
@@ -508,10 +546,10 @@ animate(()=>state,id=>audio.hit(id,.88),(dt,now)=>{
  if(state.passer)Object.assign(streetWalker,state.passer);
  else streetWalker.presence=0;
  const previousTraffic=state.traffic;
- state.traffic=neighborhood(dt,(pose,duration)=>{
+ state.traffic=neighborhood(dt,state.weather,(pose,duration)=>{
   const track=streetTraffic[pose.kind];
   Object.assign(track,pose);audio.update(state);
-  audio.hit(track.id,.92,{duration,rateSpread:0,randomStart:pose.kind==='dog'});
+  audio.hit(track.id,.92,{duration,rateSpread:0,randomStart:pose.kind==='dog',matchDuration:pose.kind.endsWith('Pass')});
  });
  if(state.traffic)Object.assign(streetTraffic[state.traffic.kind],state.traffic);
  if(previousTraffic&&!state.traffic)streetTraffic[previousTraffic.kind].presence=0;

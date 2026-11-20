@@ -2,7 +2,7 @@ export const roomNames={bed:'卧室',living:'客厅',kitchen:'厨房',yard:'庭�
 export const catalog=Object.fromEntries([
  ['tv','电视','table'],['pan','炒锅','table'],['chime','风铃','hang'],['radio','收音机','table'],
  ['fan','风扇','floor'],['clock','挂钟','hang'],['bucket','铁桶','floor'],['plant','盆栽','floorOrTable'],
- ['passer','路过脚步','floor'],['carPass','经过的汽车','floor'],['bikePass','经过的自行车','floor'],['plane','远处飞机','floor'],['rain','庭院雨声','floor'],['air','环境底声','floor'],['thunder','远雷','floor'],['windowRain','雨打玻璃','floor'],
+ ['passer','路过脚步','floor'],['carPass','经过的汽车','floor'],['bikePass','经过的自行车','floor'],['scooterPass','经过的电动车','floor'],['vanPass','经过的面包车','floor'],['plane','远处飞机','floor'],['rain','庭院雨声','floor'],['air','环境底声','floor'],['thunder','远雷','floor'],['windowRain','雨打玻璃','floor'],
  ['person','散步的人','outdoor'],['dog','小狗','outdoor'],['bird','小鸟','outdoor'],['cat','小猫','outdoor'],
  ['speaker','音响','floorOrTable'],['bench','庭院长椅','outdoor'],['bicycle','自行车','outdoor'],['lamp','台灯','table'],
 ].map(([id,name,surface])=>[id,{name,surface,sound:!['plant','bench','bicycle','lamp'].includes(id)}]));

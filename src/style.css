@@ -43,3 +43,9 @@
 #stand{min-height:30px;padding:4px 9px;pointer-events:auto;background:#234248;border-color:#6a9d94;color:#d6f4ee}
 
 #placement{pointer-events:none}#placement button{pointer-events:auto}
+
+.stage.placing canvas{touch-action:none}
+#placement.invalid{border-color:#a57858;color:#ffdbc0}
+#confirm-placement{background:#80dfcd;color:#122b31;border-color:transparent;font-weight:700;white-space:nowrap}
+#confirm-placement:disabled{background:#2a414e;color:#a7b9c0;cursor:default}
+#placement>button{white-space:nowrap}

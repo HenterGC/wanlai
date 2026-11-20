@@ -48,24 +48,42 @@ function transmissionFor(source,from,to,listener,opened,wallMaterials){
  }
  return result;
 }
-function soundPath(source,from,listener,opened,materials){
- const to=listener.room;
- const path=transmissionFor(source,from,to,listener,opened,materials);
- const door=passages.find(p=>p.rooms.includes(to)&&
-  (p.axis==='z'?Math.abs(listener.x-p.x)<p.width*.5+.10&&Math.abs(listener.z-p.z)<.60:
-   Math.abs(listener.z-p.z)<p.width*.5+.10&&Math.abs(listener.x-p.x)<.60));
- if(!door)return path;
- const otherRoom=door.rooms.find(room=>room!==to);
- const other=transmissionFor(source,from,otherRoom,listener,opened,materials);
- const distance=door.axis==='z'?Math.abs(listener.z-door.z):Math.abs(listener.x-door.x);
- const t=1-clamp(distance/.60,0,1),mix=.5*t*t*(3-2*t);
- return Object.fromEntries(Object.keys(path).map(key=>[key,lerp(path[key],other[key],mix)]));
+export function listenerSpaces(listener){
+ const {room,x,z}=listener;
+ let neighbor,weight=0;
+ for(const door of passages){
+  if(!door.rooms.includes(room))continue;
+  const cross=Math.abs(door.axis==='z'?x-door.x:z-door.z);
+  const distance=Math.abs(door.axis==='z'?z-door.z:x-door.x);
+  const depth=.84,half=door.width/2;
+  if(distance>=depth||cross>=half+.17)continue;
+  const smooth=t=>t*t*(3-2*t);
+  const along=1-distance/depth;
+  const side=clamp((half+.17-cross)/.25,0,1);
+  const mix=.5*smooth(along)*smooth(side);
+  if(mix>weight){weight=mix;neighbor=door.rooms.find(name=>name!==room);}
+ }
+ return neighbor?[[room,1-weight],[neighbor,weight]]:[[room,1]];
 }
-export function acoustics(item,listener,{opened,wallMaterials,rain,time,weather,snowCover=0}){
- const sameRoom=item.room===listener.room;
+function soundPath(source,from,listener,opened,materials,spaces){
+ const [first,second]=spaces;
+ const path=transmissionFor(source,from,first[0],listener,opened,materials);
+ if(!second)return path;
+ const other=transmissionFor(source,from,second[0],listener,opened,materials);
+ return Object.fromEntries(Object.keys(path).map(key=>[key,lerp(path[key],other[key],second[1])]));
+}
+export function acoustics(item,listener,{opened,wallMaterials,rain,time,weather,snowCover=0},spaces=listenerSpaces(listener)){
  const position=item.motionPosition??item;
- const path=soundPath(position,item.room,listener,opened,wallMaterials);
- if(item.kind==='rain')return outdoorRain(item,listener,opened,wallMaterials,rain,path);
+ if(item.kind==='rain'){
+  const levels={gain:0,pan:0,cutoff:0,indirect:0};
+  for(const [room,weight] of spaces){
+   const path=transmissionFor(position,item.room,room,listener,opened,wallMaterials);
+   const values=outdoorRain(item,{...listener,room},opened,wallMaterials,rain,path);
+   for(const name of Object.keys(levels))levels[name]+=values[name]*weight;
+  }
+  return levels;
+ }
+ const path=soundPath(position,item.room,listener,opened,wallMaterials,spaces);
  const dx=position.x-listener.x,dz=position.z-listener.z;
  const planarDistance=Math.hypot(dx,dz);
  const distance=Math.hypot(planarDistance,((item.y??0)-((listener.y??0)+(listener.earHeight??.82)))*.55)+path.routeExtra;
@@ -74,8 +92,8 @@ export function acoustics(item,listener,{opened,wallMaterials,rain,time,weather,
  const angle=item.angle??0;
  const facing=planarDistance>.01?(-dx*Math.sin(angle)-dz*Math.cos(angle))/planarDistance:1;
  const offAxis=(directionality[item.kind]??0)*(1-facing)/2;
- const outdoors=item.room==='yard'||listener.room==='yard';
- const muffling=outdoors?snowCover*(.15+.48*clamp(planarDistance/8,0,1)):0;
+ const outsideShare=item.room==='yard'?1:spaces.find(([room])=>room==='yard')?.[1]??0;
+ const muffling=outsideShare*snowCover*(.15+.48*clamp(planarDistance/8,0,1));
  const cutoff=Math.min(path.cutoff,distanceCutoff)*(1-offAxis*.6)*(1-muffling);
  const earX=path.x-listener.x,earZ=path.z-listener.z;
  const screenX=.835*earX-.55*earZ;
@@ -88,8 +106,9 @@ export function acoustics(item,listener,{opened,wallMaterials,rain,time,weather,
  if(item.kind==='air')environment={night:.32,dusk:.68,morning:1,day:.80}[time]*(rain?.44:1)*(weather==='windy'?2.9:1);
  const level=item.muted?0:item.volume*path.transmission*environment*(1-offAxis*.55);
  const direct=level*distanceFalloff;
- const room=roomAcoustics[listener.room];
- const indirect=level*room.level*(listener.room==='yard'?1-.86*snowCover:1)*(sameRoom?1:.44)*(.10+.29*distance/(distance+2))/(1+.11*distance);
+ const roomMix=spaces.reduce((sum,[room,weight])=>sum+weight*roomAcoustics[room].level*
+  (room==='yard'?1-.86*snowCover:1)*(item.room===room?1:.44),0);
+ const indirect=level*roomMix*(.10+.29*distance/(distance+2))/(1+.11*distance);
  return {gain:direct,cutoff,pan,indirect};
 }
 

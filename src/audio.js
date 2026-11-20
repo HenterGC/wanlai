@@ -1,5 +1,5 @@
 import {programForWeather,tvPrograms} from './program.js';
-import {acoustics,roomAcoustics,roomImpulse} from './acoustics.js';
+import {acoustics,listenerSpaces,roomAcoustics,roomImpulse} from './acoustics.js';
 import {recordings,oneShots,rainTextures,synthesize,walkingStep} from './sounds.js';
 import {activityProfiles} from './activity.js';
 import {catalog} from './layout.js';
@@ -156,11 +156,11 @@ export class SoundHouse{
    t.source.source.loopStart=t.start;t.source.source.loopEnd=t.end;
   }
  }
- hit(id,strength=1,{duration,randomStart=false,delay=0,rateSpread=.06}={}){
+ hit(id,strength=1,{duration,randomStart=false,delay=0,rateSpread=.06,matchDuration=false}={}){
   const track=this.tracks.get(id);if(!this.running||!track)return;
   if(track.kind==='tv'&&!track.filename)return;
   const c=this.ctx,s=c.createBufferSource(),g=c.createGain();
-  const rate=1+(Math.random()*2-1)*rateSpread;
+  const rate=matchDuration&&duration?(track.end-track.start)/duration:1+(Math.random()*2-1)*rateSpread;
   const startTime=c.currentTime+delay;
   let length=Math.min(track.end-track.start,duration?duration*rate:Infinity);
   let offset=track.start+(randomStart&&!track.customSegment?Math.random()*(track.end-track.start-length):0);
@@ -189,36 +189,47 @@ export class SoundHouse{
   s.onended=()=>{s.disconnect();g.disconnect();};
   return length/rate;
  }
- footstep(surface,passer=false,side=0){
+ footstep(surface,passer=false,side=0,threshold=surface){
   if(!this.running)return;
-  const ctx=this.ctx,t=passer?this.tracks.get('street-passer'):null;
-  if(passer&&!t)return;
-  const variant=Math.floor(Math.random()*4);
-  const key='step:'+surface+':'+variant;
-  if(!this.defaults.has(key))this.defaults.set(key,walkingStep(ctx,surface,variant));
-  const step=ctx.createBufferSource(),level=ctx.createGain();
-  step.buffer=this.defaults.get(key);
-  const soft=surface==='carpet'||surface==='wood'||surface==='tile';
-  level.gain.value=(passer?.73:soft?.42:.23)*(surface==='snow'?.72:1)*(.91+Math.random()*.17);
+  const ctx=this.ctx,track=passer?this.tracks.get('street-passer'):null;
+  if(passer&&!track)return;
+  const variant=Math.floor(Math.random()*4),level=ctx.createGain();
   const stereo=!passer&&ctx.createStereoPanner?.();
-  if(stereo){
-   stereo.pan.value=side*.08;
-   step.connect(level).connect(stereo).connect(this.master);
-  }else step.connect(level).connect(t?.filter??this.master);
-  step.onended=()=>{step.disconnect();level.disconnect();if(stereo)stereo.disconnect();};step.start();
+  if(stereo){stereo.pan.value=side*.08;level.connect(stereo).connect(this.master);}
+  else level.connect(track?.filter??this.master);
+  const variants=threshold===surface?[[surface,1]]:[[surface,.72],[threshold,.28]];
+  const now=ctx.currentTime,variation=.91+Math.random()*.17;
+  let playing=variants.length;
+  for(const [material,weight] of variants){
+   const key='step:'+material+':'+variant;
+   if(!this.defaults.has(key))this.defaults.set(key,walkingStep(ctx,material,variant));
+   const voice=ctx.createBufferSource(),mix=ctx.createGain();
+   voice.buffer=this.defaults.get(key);
+   const indoor=['carpet','wood','tile'].includes(material);
+   mix.gain.value=weight*variation*(passer?.73:indoor?.42:.23)*(material==='snow'?.72:1);
+   voice.connect(mix).connect(level);
+   const reflection=indoor&&!passer?ctx.createGain():null;
+   if(reflection){reflection.gain.value=.13;mix.connect(reflection).connect(this.roomBus);}
+   voice.onended=()=>{
+    voice.disconnect();mix.disconnect();reflection?.disconnect();
+    if(--playing===0){level.disconnect();stereo?.disconnect?.();}
+   };
+   voice.start(now);
+  }
  }
  update(state){
   this.sceneWeather=state.weather;
   this.setRainTexture(state.weather);
   if(!this.ctx)return;
   const now=this.ctx.currentTime;
-  if(this.lastRoom!==state.listener.room){
-   this.lastRoom=state.listener.room;
-   for(const [room,gain] of this.spaces)gain.gain.setTargetAtTime(Number(room===this.lastRoom),now,.15);
+  const spaces=listenerSpaces(state.listener);
+  for(const [room,gain] of this.spaces){
+   const weight=spaces.find(([id])=>id===room)?.[1]??0;
+   gain.gain.setTargetAtTime(weight,now,.15);
   }
   for(const [id,t] of this.tracks){
    const item=state.items.get(id);if(!item)continue;
-   const {gain,cutoff,pan,indirect}=acoustics(item,state.listener,state);
+   const {gain,cutoff,pan,indirect}=acoustics(item,state.listener,state,spaces);
    t.volume.gain.setTargetAtTime(gain,now,.14);
    t.ambience.gain.setTargetAtTime(indirect,now,.175);
    t.filter.frequency.setTargetAtTime(cutoff,now,.175);

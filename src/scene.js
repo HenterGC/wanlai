@@ -949,32 +949,51 @@ function createBicycle(g){
  cylinder(g,0,.344,.084,.09,.09,.049,ink).rotation.z=Math.PI/2;
 }
 const streetModels=new Map();
-for(const kind of ['cat','dog','bikePass','carPass']){
+for(const kind of ['cat','dog','bikePass','carPass','scooterPass','vanPass']){
  const model=group(world);
  model.visible=false;
  streetModels.set(kind,model);
  if(kind==='cat'||kind==='dog'){createPet(model,kind==='cat');continue;}
- if(kind==='bikePass'){
-  createBicycle(model);
-  const rider=group(model,0,.46,-.045);
+ if(kind==='bikePass'||kind==='scooterPass'){
+  const scooter=kind==='scooterPass';
+  if(scooter){
+   for(const z of [-.39,.39]){
+    const wheel=mesh(model,new T.TorusGeometry(.158,.04,7,16),ink,0,.198,z);
+    wheel.rotation.y=Math.PI/2;
+   }
+   box(model,0,.29,.03,.25,.12,.84,0x7c8f84);
+   box(model,0,.43,-.28,.27,.27,.43,0x7c8f84);
+   box(model,0,.58,-.22,.24,.093,.36,ink);
+   beam(model,[0,.26,.37],[0,.81,.31],.055,0x819891);
+   box(model,0,.79,.32,.43,.065,.08,ink);
+   box(model,0,.68,.36,.15,.09,.035,luminous(0xffe1af,1.35),false);
+  }else createBicycle(model);
+  const rider=group(model,0,scooter?.36:.46,-.045);
   createPerson(rider,1);
   rider.scale.setScalar(.67);
   rider.rotation.x=.14;
   model.userData.rider=rider;
+  model.userData.pedals=!scooter;
   continue;
  }
- const body=0x496c74;
- box(model,0,.255,0,.89,.31,1.84,body);
- box(model,0,.48,-.08,.73,.27,.88,0x354659);
- box(model,0,.63,-.094,.73,.07,.72,body);
+ const van=kind==='vanPass',body=van?0x9d8570:0x496c74,depth=van?2.12:1.84;
+ box(model,0,.255,0,.89,.31,depth,body);
+ if(van){
+  box(model,0,.58,-.32,.83,.49,1.37,body);
+  box(model,0,.54,.55,.75,.31,.43,0x354659);
+  box(model,0,.71,.50,.79,.068,.48,body);
+ }else{
+  box(model,0,.48,-.08,.73,.27,.88,0x354659);
+  box(model,0,.63,-.094,.73,.07,.72,body);
+ }
  for(const x of [-.451,.451])for(const z of [-.57,.57]){
   const wheel=cylinder(model,x,.155,z,.156,.156,.078,ink,12);
   wheel.rotation.z=Math.PI/2;
  }
  for(const x of [-.28,.28]){
   const light=luminous(0xffe3af,1.42);
-  box(model,x,.26,.94,.16,.076,.025,light,false);
-  box(model,x,.26,-.94,.14,.057,.025,luminous(0xf57765,.80),false);
+  box(model,x,.26,depth/2+.02,.16,.076,.025,light,false);
+  box(model,x,.26,-depth/2-.02,.14,.057,.025,luminous(0xf57765,.80),false);
  }
 }
 function syncNeighborhood(pose){
@@ -989,7 +1008,7 @@ function syncNeighborhood(pose){
   if(actor.tail)actor.tail.rotation.y=trot*.24;
  }
  const rider=model.userData.rider?.userData.actor;
- if(rider)rider.legs.forEach((leg,i)=>{leg.rotation.x=.10+Math.sin(pose.age*9+i*Math.PI)*.67;});
+ if(rider)rider.legs.forEach((leg,i)=>{leg.rotation.x=model.userData.pedals?.10+Math.sin(pose.age*9+i*Math.PI)*.67:-.44;});
 }
 function isOpenSpace(x,z,padding=.20){
  if(Math.abs(x-openGround.x)>openGround.w/2-.16||Math.abs(z-openGround.z)>openGround.d/2-.16)return false;
@@ -1384,7 +1403,8 @@ export function pick(event,placement,kind){
  if(surface==='table'||surface==='floorOrTable'){
   const [edgeX,edgeZ]=tableMargins[kind];
   const fits=d=>d.w>=edgeX*2&&d.d>=edgeZ*2;
-  const direct=caster.intersectObjects(tabletopTargets,false).find(({object})=>fits(object.userData.support));
+  const tableHits=caster.intersectObjects(tabletopTargets,false);
+  const direct=tableHits.find(({object})=>fits(object.userData.support));
   let support=direct?.object.userData.support,point=direct?.point;
   if(!support&&surface==='table'){
    const pointer=screenPoint(event),rect=canvas.getBoundingClientRect();
@@ -1402,7 +1422,7 @@ export function pick(event,placement,kind){
    return {room,x:T.MathUtils.clamp(point.x,x-w/2+edgeX,x+w/2-edgeX),
     z:T.MathUtils.clamp(point.z,z-d/2+edgeZ,z+d/2-edgeZ),y,placeName,area:null};
   }
-  if(surface==='table')return null;
+  if(surface==='table')return tableHits.length?{invalid:'这张台面太窄，试试亮起的台面。'}:null;
  }
  if(placement){
   const street=caster.intersectObjects(streetTargets,false).find(hit=>hit.face.normal.y>.99);
@@ -1417,7 +1437,7 @@ export function pick(event,placement,kind){
   const d=root?.userData;if(!d||d.faded&&!placement)continue;
   if(!placement)return {...d,object:root,x:hit.point.x,y:hit.point.y,z:hit.point.z};
   if(d.surface!=='floor')continue;
-  if(surface==='outdoor'&&d.room!=='yard')return null;
+  if(surface==='outdoor'&&d.room!=='yard')return {invalid:'这个物品要放在屋外，可以点草坪或街边。'};
   const def=d.area===openGround.id?openGround:d.area?layout.outdoorAreas.find(r=>r.id===d.area):layout.rooms.find(r=>r.id===d.room);
   const x=T.MathUtils.clamp(hit.point.x,def.x-def.w/2+.12,def.x+def.w/2-.12);
   const z=T.MathUtils.clamp(hit.point.z,def.z-def.d/2+.12,def.z+def.d/2-.12);
