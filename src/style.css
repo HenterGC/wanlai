@@ -72,3 +72,6 @@ header #scene-select{width:auto;max-width:180px;min-height:34px;color:#c3d4d9;ba
 .welcome{padding:.75rem .85rem;margin:0 0 .65rem;background:#1b2b38;border:1px solid #344a59;border-radius:.55rem}
 .welcome h2{font-size:1rem;margin:0 0 .4rem}
 .welcome p{font-size:.83rem;line-height:1.55;margin:.28rem 0}
+
+.stage #sound-tour{position:absolute;right:12px;top:64px;z-index:5;width:min(290px,calc(100% - 24px));margin:0;background:#142532f5;color:#f0f5fa}
+#tour-marker{position:absolute;z-index:4;pointer-events:none;transform:translate(-50%,-130%);color:#142532;background:#a1f0de;border-radius:12px;padding:4px 9px;font-size:.75rem;white-space:nowrap}

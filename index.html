@@ -15,13 +15,23 @@
 <label class="weather-select"><span>天气</span><select id="weather-select" aria-label="选择天气"></select></label>
 </div>
 <div id="scene"></div><div id="placement" hidden></div><div id="scene-notice" role="status" hidden></div>
+<span id="tour-marker" hidden>在这里试试</span>
+<details id="sound-tour">
+ <summary>新手引导</summary>
+ <p id="tour-title"></p>
+ <p id="tour-step" aria-live="polite"></p>
+ <div class="tour-actions">
+  <button id="tour-action" type="button">体验这一步</button>
+  <button id="tour-next" type="button">下一步</button>
+ </div>
+</details>
 <div class="scene-foot"><span id="position">◉ 卧室</span><div class="scene-actions"><button id="stand" hidden>起身</button><button id="undo-layout" type="button" hidden>撤销</button></div><button id="clock-readout" class="clock-weather" type="button" aria-label="设置时间" aria-haspopup="dialog"><b id="clock-value">22:30</b><span id="weather">雨夜</span></button></div>
 </section>
 <aside>
 <section class="welcome" aria-labelledby="welcome-title">
  <h2 id="welcome-title">万籁 · 可走进去的声音场景</h2>
  <p>在雨庭小屋、长廊公寓和池畔小屋里散步，听雨声、风铃和流水怎样随着你的站位变化。你也可以坐下来听，或在「布置」里摆放物件，搭出自己想听的环境。</p>
- <p>点「开始试听」打开声音，点地面行走。第一次玩，可以跟着下方的「新手引导」试一遍。</p>
+ <p>点「开始试听」打开声音，点地面行走。第一次玩，可以跟着地图上的「新手引导」试一遍。</p>
 </section>
 <section class="listen" aria-label="试听">
 <div class="listen-actions">
@@ -32,15 +42,7 @@
 <p id="save-warning" role="status" hidden></p>
 </section>
 <div id="controls">
-<details id="sound-tour">
- <summary>新手引导</summary>
- <p id="tour-title"></p>
- <p id="tour-step" aria-live="polite"></p>
- <div class="tour-actions">
-  <button id="tour-action" type="button">体验这一步</button>
-  <button id="tour-next" type="button">下一步</button>
- </div>
-</details>
+
 <div id="panel-tabs" role="tablist" aria-label="小屋控制">
  <button id="tab-sound" role="tab" aria-selected="true" aria-controls="panel-sound">声音</button>
  <button id="tab-objects" role="tab" aria-selected="false" aria-controls="panel-objects" tabindex="-1">布置</button>

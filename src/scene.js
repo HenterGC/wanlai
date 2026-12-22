@@ -90,7 +90,9 @@ let seed=1083;
 function random(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}
 const warm=[], fixtureMaterials=[], yardTiles=[], outsideTiles=[], paneRain=[];
 export const lightFixtures=new Map();
+const tutorialLights=new Map();
 function lightTarget(root,id,zone){
+ tutorialLights.set(id,{root,zone});
  root.userData={...root.userData,light:id,zone};targets.push(root);
  if(typeof zone!=='function')lightFixtures.set(id,zone);
 }
@@ -1774,6 +1776,16 @@ const seatLabel=isGarden?badge('坐下听雨','room-tag pavilion-seat-tag',()=>c
 const hitLabel=badge('屋檐滴水','drip-tag',()=>canvas.dispatchEvent(new CustomEvent('place-drip')));
 const placedLabel=badge('','item-tag');placedLabel.hidden=true;
 const scratch=new T.Vector3();
+export function markTutorialSpot(el,target){
+ if(!target){el.hidden=true;return;}
+ if(target.light){
+  const lamp=tutorialLights.get(target.light);
+  if(!lamp){el.hidden=true;return;}
+  const point=lamp.root.getWorldPosition(new T.Vector3());
+  positionBadge(el,point.x,point.y,point.z);
+ }else positionBadge(el,target.x,target.y??.08,target.z);
+ el.hidden=false;
+}
 function positionBadge(el,x,y,z){
  scratch.set(x,y,z).project(camera);
  el.style.left=((scratch.x/2+.5)*100)+'%';

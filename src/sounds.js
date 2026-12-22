@@ -238,7 +238,7 @@ function indoorStep(ctx,surface,variation){
  });
 }
 export function walkingStep(ctx,surface,variation){
- if(Object.hasOwn(indoorShoes,surface))return indoorStep(ctx,surface,variation);
+
  const [duration,bass,texture,attack,decay,knock,body,edge,toeLevel,pitch]=steps[surface]??steps.stone;
  return render(ctx,duration,447+variation*61,(out,sr,random)=>{
   const smooth=coefficient(bass,sr),grit=coefficient(texture,sr);
@@ -249,10 +249,10 @@ export function walkingStep(ctx,surface,variation){
    const heel=Math.min(1,t*attack)*Math.exp(-t*decay);
    const scrape=Math.max(0,t-(surface==='wet'?.023:.043));
    const toe=Math.min(1,scrape*44)*Math.exp(-scrape*(surface==='wet'?17:26));
-   const thud=sine(pitch+variation*6,t)*.145*knock*heel*Math.exp(-t*15);
+   const thud=low*.48*knock*heel*Math.exp(-t*25);
    const tick=(n-grain)*heel*.065*edge*Math.exp(-t*69);
    const tread=heel*(low*body+(grain-low)*edge);
-   const spatter=surface==='wet'?toe*.036*sine(941-2800*scrape,scrape)*Math.exp(-scrape*15):0;
+   const spatter=surface==='wet'?toe*.058*(n-grain):0;
    out[i]=thud+tread+tick+toe*(grain-low)*toeLevel+spatter;
   }
  });

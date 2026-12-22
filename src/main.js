@@ -1,4 +1,4 @@
-import {animate,canvas,changeWall,pick,canRotateOnTable,previewItem,removeItem,syncItem,highlightInteraction,lightFixtures,addFootprint} from './scene.js';
+import {animate,canvas,changeWall,pick,canRotateOnTable,previewItem,removeItem,syncItem,highlightInteraction,lightFixtures,addFootprint,markTutorialSpot} from './scene.js';
 import {catalog,connections,exteriorGlassWalls,itemCategories,layout,roomNames,walkTargets,streetPoint,restingSpots,isApartment,isGarden,isCottage,sceneId,outdoorRoom,hasPower,isPowered} from './layout.js';
 import {SoundHouse} from './audio.js';
 import {weatherProfiles} from './weather.js';
@@ -238,12 +238,16 @@ const tour=tours[sceneId];
 if(tour){
  const details=$('#sound-tour'),title=$('#tour-title'),step=$('#tour-step');
  const action=$('#tour-action'),next=$('#tour-next');
- const steps=[...tour.steps,['打开布置，选一个物件，再点地图上的合适位置放下。','objects']];
+ const lamp=[...lightFixtures].find(([,room])=>room==='living')??[...lightFixtures][0];
+ const marker=$('#tour-marker');
+ const steps=[...tour.steps,...(lamp?[['点地图里标出的灯，看看它怎样开关。','light']]:[]),['打开布置，选一个物件，再点地图上的合适位置放下。','objects']];
  let index=0;
  const render=()=>{
   title.textContent=tour.title;
   step.textContent=(index+1)+' / '+steps.length+'　'+steps[index][0];
-  action.textContent=index===steps.length-1?'打开布置':'前往并试听';
+  const target=steps[index][1];
+  action.textContent=target==='objects'?'打开布置':target==='light'?'试一下开关':'前往并试听';
+  markTutorialSpot(marker,details.open?(target==='light'?{light:lamp[0]}:restingSpots[target]?.approach??walkTargets[target]):null);
   next.textContent=index===steps.length-1?'完成':'下一步';
  };
  next.onclick=()=>{
@@ -253,6 +257,7 @@ if(tour){
  };
  action.onclick=async()=>{
   const target=steps[index][1];
+  if(target==='light'){toggleFixture(...lamp);return;}
   if(target==='objects'){showPanel('objects');return;}
   try{
    if(!state.audioPlaying&&!play.disabled)await play.onclick();
@@ -263,6 +268,8 @@ if(tour){
  };
  try{details.open=!localStorage.getItem('wanlai-tour:'+sceneId);}catch{details.open=true;}
  render();
+ details.addEventListener('toggle',render);
+ window.addEventListener('resize',render);
 }else $('#sound-tour').hidden=true;
 function toggleWindow(){
  if(state.placing)return;
