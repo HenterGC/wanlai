@@ -773,7 +773,7 @@ if(isApartment){
  const slope=box(world,(stairs.left+stairs.right)/2,stairs.bottom/2,stairs.z,stairs.right-stairs.left,.02,stairs.width,new T.MeshBasicMaterial({visible:false}),false);
  slope.rotation.z=Math.atan2(-stairs.bottom,stairs.right-stairs.left);slope.userData={room:'yard'};targets.push(slope);
 }
-const updateHousePond=isPondHouse?furnishHousePond({T,world,group,cylinder,gem,mesh}):null;
+const updateHousePond=isPondHouse?furnishHousePond({T,world,group,cylinder,gem,mesh,box,lantern}):null;
 const updateGarden=isGarden?furnishGarden({
  T,layout,world,group,box,cylinder,beam,gem,mesh,material,targets,lantern,lowTree,gardenPlant,fixture,glow,lightTarget,random,
 }):null;
@@ -1290,7 +1290,7 @@ function createItem(item){
   g.userData.steam=Array.from({length:5},()=>gem(g,0,0,0,.043,new T.MeshBasicMaterial({
    color:0xe4e0dd,transparent:true,opacity:0,depthWrite:false,
   }),1));
- }else if(kind==='fountain'){
+ }else if(kind==='fountain'&&item.id!=='pond-trickle'){
   cylinder(g,0,.105,0,.245,.213,.20,0x788783,13);
   cylinder(g,0,.207,0,.219,.219,.033,0x578e9d,14);
   for(let i=0;i<5;i++)gem(g,Math.sin(i*2.4)*.145,.22,Math.cos(i*2.4)*.143,.067,0x8e8272,1);

@@ -7,7 +7,7 @@ import {bedroomBed,isApartment,isGarden,isPondHouse,layout,passages} from './lay
 const spacing=.20, body=.145;
 const roomAt=(x,z)=>layout.rooms.find(r=>Math.abs(x-r.x)<=r.w/2&&Math.abs(z-r.z)<=r.d/2)?.id;
 const inside=(x,z,r)=>Math.abs(x-r.x)<r.w/2&&Math.abs(z-r.z)<r.d/2;
-const furniture=[...layout.tables,...(isGarden?gardenObstacles:isApartment?apartmentFurniture:[
+const furniture=[...layout.tables,...(isGarden?gardenObstacles:isApartment?apartmentFurniture:isPondHouse?[{x:-3.17,z:-3.38,w:1.60,d:1.55},{x:3.28,z:-3.71,w:1.34,d:.54},{x:-3.78,z:.44,w:.64,d:1.79}]:[
  {x:-2.77,z:-1.47,w:2.40,d:.91},
  {x:-4.28,z:-3.78,w:.48,d:.51},
  {x:-.78,z:-4.40,w:.77,d:.38},
@@ -38,7 +38,7 @@ export function walkable(x,z,items=[]){
  if(!isGarden&&layout.rooms.some(room=>boundary(x,z,room))){
   const gap=passages.some(p=>p.axis==='z'?Math.abs(z-p.z)<.25&&Math.abs(x-p.x)<p.width/2-body:
    Math.abs(x-p.x)<.25&&Math.abs(z-p.z)<p.width/2-body);
-  const gate=!isApartment&&Math.abs(x+2.02)<.43&&Math.abs(z-4.10)<.29;
+  const gate=!isApartment&&!isPondHouse&&Math.abs(x+2.02)<.43&&Math.abs(z-4.10)<.29;
   if(!gap&&!gate)return false;
  }
  if(isApartment){

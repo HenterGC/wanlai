@@ -1,9 +1,28 @@
 import {addKoi} from './garden-koi.js';
 
-export const housePond={x:7.48,z:.70,w:2.48,d:2.78};
+export const housePond={x:1.05,z:2.15,w:2.72,d:2.55};
 
-export function furnishHousePond({world,group,cylinder,gem,mesh,T}){
+export function furnishHousePond({world,group,cylinder,gem,mesh,T,box,lantern}){
  const {x,z,w,d}=housePond;
+ const timber=0x83634e;
+ box(world,-3.17,.20,-3.38,1.65,.37,1.60,timber);
+ box(world,-3.17,.43,-3.38,1.54,.18,1.47,0xafb19b);
+ box(world,-3.17,.56,-3.94,1.38,.14,.32,0xd0c5ae);
+ box(world,-3.78,.46,.44,.65,.90,1.80,0x66746a);
+ box(world,-3.78,.93,.44,.73,.09,1.86,0x9b8e7f);
+ box(world,3.28,.34,-3.71,1.34,.68,.54,timber);
+ box(world,.99,.18,-2.83,1.10,.34,.58,0x9a754e);
+ box(world,2.10,.20,-.48,1.13,.39,.38,timber);
+ for(const x of [-1.03,3.92]){
+  box(world,x,1.03,.43,.12,2.06,.12,0x604b3e);
+  lantern(x,1.53,.37,'yard');
+ }
+ box(world,1.44,2.05,.43,5.10,.13,.17,0x604b3e);
+ box(world,-3.16,-.18,2.48,1.35,.30,.48,0x888682);
+ box(world,2.87,-.18,.67,1.18,.34,.39,0x888682);
+ box(world,2.53,-.20,z,.52,.49,.37,0x737d76);
+ box(world,2.35,.045,z,.67,.12,.25,0x929b91);
+ box(world,2.10,-.055,z,.035,.18,.13,0x79babe,false);
  const pool=group(world,x,-.473,z);
  const basin=cylinder(pool,0,.10,0,1,1,.20,0x707c79,28);
  basin.scale.set(w/2,1,d/2);
