@@ -1764,6 +1764,7 @@ let rainAmount=.84,wetness=1,snowAmount=0,snowDepth=0,clock=0,lastFrame=0,lastDr
 
 export const canvas=renderer.domElement;
 export function animate(getState,onHit,onActivity,onMove){
+ const shadowLightPosition=new T.Vector3(Infinity,Infinity,Infinity);
  let nextShadow=0,motionUpdated=0,actorWasMoving=false,previewFlashAt=-10,nextPreviewFlash=null;
  let sampleStart=0,sampleFrames=0;
  const frost=new T.Color(0xbecdd8);
@@ -1941,7 +1942,13 @@ export function animate(getState,onHit,onActivity,onMove){
    const p=(clock/period+delay)%1;
    o.scale.setScalar(.025+p*.22);o.material.opacity=rainAmount*(1-p)*.34;
   }
-  if(isGarden&&clock>=nextShadow){renderer.shadowMap.needsUpdate=true;nextShadow=clock+(actorMoved?.35:1.2);}
+  if(isGarden&&clock>=nextShadow){
+   if(actorMoved||moon.position.distanceToSquared(shadowLightPosition)>.018){
+    renderer.shadowMap.needsUpdate=true;
+    shadowLightPosition.copy(moon.position);
+   }
+   nextShadow=clock+.32;
+  }
   renderer.render(world,camera);
  }
  const l=getState().listener;spot.position.set(l.x,l.y,l.z);traveler.position.copy(spot.position);

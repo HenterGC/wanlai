@@ -172,7 +172,7 @@ export function furnishGarden({T,layout,world,group,box,cylinder,gem,mesh,materi
  for(const x of [-.42,.42])box(seat,x,.12,0,.083,.24,.25,wood);
  for(const [x,z,room,key] of [
   [-7.05,-3.11,'living','hall-west-path'],[-2.43,-3.02,'living','hall-path'],
-  [-7.66,2.32,'yard','arch-north'],[-4.50,2.78,'yard','arch-south'],
+  [-8.05,2.02,'yard','arch-north'],[-4.79,3.20,'yard','arch-south'],
   [-6.42,6.45,'yard','rock-court'],[.90,5.17,'yard','willow'],[7.04,7.08,'yard','entry-floor'],
   [8.37,.98,'yard','east-path'],[3.14,-6.15,'bamboo','bamboo-floor'],
  ]){
@@ -346,6 +346,12 @@ export function furnishGarden({T,layout,world,group,box,cylinder,gem,mesh,materi
   for(const side of [-1,1]){
    const spandrel=mesh(deck,archProfile,material(0x85828a),side*wide*.45+.055,0,0,false);
    spandrel.rotation.y=-Math.PI/2;
+   for(let i=1;i<12;i++){
+    const z=(i/12-.5)*along*.85;
+    const y=-.103+.58*Math.sqrt(1-(z/(along*.425))**2);
+    const seam=box(deck,side*(wide*.45+.060),y+.026,z,.012,.057,.011,0x66636c,false);
+    seam.rotation.x=Math.atan2(z,along*.35);
+   }
   }
   for(const side of [-1,1]){
    const rail=[];
