@@ -430,7 +430,7 @@ function stagePlacement(point){
  candidate=null;
  placementError=point?.invalid??(point?blockedPlacement(point,placing):'');
  if(point&&!placementError)candidate={...point,angle:point.angle??items.get(placing.id)?.angle??0};
- previewItem(placing.kind,candidate,items.get(placing.id)?.angle??0);
+ previewItem(placing.kind,candidate);
  const hint=placementHint();
  hint.textContent=placementError||(candidate?catalog[placing.kind].name+' · '+(candidate.placeName??roomNames[candidate.room])+(placing.touch?'，确认后放下':'，点击放好'):surfaceText[catalog[placing.kind].surface]);
  $('#placement').classList.toggle('invalid',Boolean(placementError));
@@ -451,7 +451,7 @@ function startPlacement(kind,id){
  const text=put('span',surfaceText[catalog[kind].surface]);text.id='placement-text';text.setAttribute('aria-live','polite');
  const confirm=button('放这里',()=>place());confirm.id='confirm-placement';confirm.disabled=true;confirm.hidden=!state.placing.touch;
  box.append(text,confirm,button('取消',stopPlacement));
- previewItem(kind,null,items.get(id)?.angle??0);
+ previewItem(kind,null);
  if(matchMedia('(max-width: 820px)').matches)$('.stage').scrollIntoView({behavior:'instant'});
  note();
 }
@@ -586,12 +586,7 @@ function toggleFixture(id,zone){
  state.lightOverrides.set(id,!isLightOn(id,zone));
  renderLights();saveNow();
 }
-canvas.addEventListener('switch-fixture',event=>{
- if(!state.placing)toggleFixture(event.detail,lightFixtures.get(event.detail));
-});
-canvas.addEventListener('garden-rest',()=>{
- if(!state.placing)restAt('pavilionSeat');
-});
+canvas.addEventListener('garden-rest',()=>{if(!state.placing)restAt('pavilionSeat');});
 canvas.addEventListener('click',event=>{
  if(state.placing){if(!state.placing.touch)place(event);return;}
  const hit=pick(event);

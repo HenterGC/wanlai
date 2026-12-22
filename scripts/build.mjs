@@ -5,7 +5,7 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const dist=path.join(root,'dist');
 await rm(dist,{recursive:true,force:true});
 await mkdir(dist,{recursive:true});
-for(const entry of ['index.html','src','vendor','audio','assets']){
+for(const entry of ['index.html','src','vendor','audio']){
  const source=path.join(root,entry);
  if(entry==='audio'){
   try{await access(source);}catch{continue;}

@@ -14,7 +14,6 @@ const audio=Object.fromEntries(readdirSync(path.join(root,'audio'))
  .filter(name=>name.endsWith('.mp3')).map(name=>['audio/'+name,embedded('audio/'+name,'audio/mpeg')]));
 const html=read('index.html')
  .replaceAll('./src/mark.png',embedded('src/mark.png','image/png'))
- .replace('./assets/suzhou-garden.png',embedded('assets/suzhou-garden.png','image/png'))
  .replace('<link rel="stylesheet" href="./src/style.css">','<style>'+read('src/style.css')+'</style>')
  .replace('<script type="module" src="./src/main.js"></script>',
    ()=>'<script type="application/json" id="offline-audio">'+JSON.stringify(audio)+'</script><script type="module">'+bundle+'</script>')
