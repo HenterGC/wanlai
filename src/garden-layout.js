@@ -32,14 +32,14 @@ const shore=[
  [4.13,-3.76],[5.62,-2.94],[6.28,-1.31],[6.0,.15],[6.56,1.91],[6.16,3.22],
  [4.44,4.29],[2.61,4.56],[1.03,4.14],[.24,4.52],[-.16,5.38],[-.78,6.29],
  [-2.37,6.64],[-3.94,6.13],[-4.12,4.95],[-3.87,4.20],[-4.88,3.68],
- [-5.80,2.72],[-6.22,2.29],[-7.23,2.07],[-7.82,1.12],[-7.72,.14],[-7.21,-.49],[-6.31,-.65],
+ [-4.63,3.11],[-4.47,2.44],[-4.66,2.13],[-5.16,1.95],[-5.32,2.86],[-5.72,3.34],[-6.30,3.42],[-6.83,3.11],[-7.03,2.40],[-7.72,1.73],[-7.97,1.28],[-7.72,.14],[-7.21,-.49],[-6.31,-.65],
 ];
 export const pond=shore.flatMap(([x,z],i)=>{
  const [nx,nz]=shore[(i+1)%shore.length];
  return [[x*.82+nx*.18,z*.82+nz*.18],[x*.18+nx*.82,z*.18+nz*.82]];
 });
 
-export const gardenBridge={...area('bridge','西湾石拱桥',-6.87,.79,1.06,3.22),axis:'z',rise:.58};
+export const gardenBridge={...area('bridge','西湾石拱桥',-6.09,2.62,2.92,.80),axis:'x',rise:.73};
 export const gardenStepping={...area('stepping','曲汀步石',-2.08,4.97,4.88,.93),axis:'x',rise:.06};
 export const gardenCrossings=[gardenBridge,gardenStepping];
 export const crossingAt=(x,z)=>gardenCrossings.find(c=>Math.abs(x-c.x)<=c.w/2&&Math.abs(z-c.z)<=c.d/2);

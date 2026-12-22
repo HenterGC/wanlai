@@ -1,3 +1,4 @@
+import {growCanopies} from './garden-canopies.js';
 import {addGardenPlanting,addGardenBamboo} from './garden-foliage.js';
 import {configureGardenWater} from './garden-water.js';
 import {addKoi} from './garden-koi.js';
@@ -41,12 +42,12 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
   const tiles=group(frame);
   roofs.push({tiles,zone});
   const halfWidth=w/2+.19,halfDepth=d/2+.21;
-  const rise=hipped?.72:Math.min(.55,d*.33);
+  const rise=hipped?1.02:Math.min(1.18,d*.41);
   const ridge=hipped?.20:halfWidth;
   const profile=[0,.28,.55,.79,1];
   function point(side,t,u){
    const along=(ridge+(halfWidth-ridge)*t)*u;
-   const lift=(hipped?.25:.15)*t**4*Math.abs(u)**5;
+   const lift=(hipped?.43:.26)*t**4*Math.abs(u)**5;
    const y=height+rise*(1-t)**1.55+lift;
    if(side<2)return [along,y,(side===0?1:-1)*t*halfDepth];
    return [(side===2?1:-1)*(ridge+(halfWidth-ridge)*t),y,u*t*halfDepth];
@@ -81,7 +82,7 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
  }
  const hall=layout.rooms.find(room=>room.id==='living');
  const pavilion=layout.rooms.find(room=>room.id==='pavilion');
- canopy(hall.x,hall.z,5.54,2.49,2.65,'living','hall-main');
+ canopy(hall.x,hall.z,6.05,3.10,2.65,'living','hall-main');
  canopy(pavilion.x,pavilion.z,2.42,2.35,2.27,'pavilion','pavilion',0,true);
  const fold=[
   [.10,-4.87,3.20,0],[2.96,-4.78,2.95,-.09],[5.49,-4.95,2.44,.21],
@@ -162,7 +163,7 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
  for(const x of [-.42,.42])box(seat,x,.12,0,.083,.24,.25,wood);
  for(const [x,z,room,key] of [
   [-7.05,-3.11,'living','hall-west-path'],[-2.43,-3.02,'living','hall-path'],
-  [-7.48,-1.10,'yard','arch-north'],[-7.37,2.65,'yard','arch-south'],
+  [-7.66,2.32,'yard','arch-north'],[-4.50,2.78,'yard','arch-south'],
   [-6.42,6.45,'yard','rock-court'],[.90,5.17,'yard','willow'],[7.04,7.08,'yard','entry-floor'],
   [8.37,.98,'yard','east-path'],[3.14,-6.15,'bamboo','bamboo-floor'],
  ]){
@@ -248,6 +249,7 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
    leaf.scale.set(.28,2.02,.38);leaf.rotation.z=x*.15;
   }
  }
+ growCanopies({T,world,beam,random});
  addGardenBamboo({T,world,beam,random});
  for(const [x,z,size] of [[-10.48,-5.0,1.17],[-7.29,-8.71,1.31],[-.53,-8.71,1.21],
   [8.89,-7.90,1.18],[11.22,-2.46,.91],[10.82,5.69,.78],[-10.21,6.85,.75]]){
@@ -319,7 +321,7 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
   archWall.lineTo(along/2,-.103);
   for(let i=20;i>=0;i--){
    const z=(i/20-.5)*along;
-   archWall.lineTo(z,-.103+.46*Math.sqrt(Math.max(0,1-(z/(along*.425))**2)));
+   archWall.lineTo(z,-.103+.58*Math.sqrt(Math.max(0,1-(z/(along*.425))**2)));
   }
   archWall.closePath();
   const archProfile=new T.ExtrudeGeometry(archWall,{depth:.11,bevelEnabled:false});

@@ -39,7 +39,8 @@ export function addGardenPlanting({T,world,pond,inPond,layout,gardenCrossings,in
    const rx=-dz/n,rz=dx/n;
    const side=inPond(x+rx*.17,z+rz*.17)?-1:1;
    const px=x+rx*side*.31,pz=z+rz*side*.31;
-   if(!canPlant(px,pz))continue;
+   if(inBuilding(px,pz)||gardenCrossings.some(c=>Math.abs(x-c.x)<c.w/2+.12&&Math.abs(z-c.z)<c.d/2+.12))continue;
+   if(canPlant(px+rx*side*.56,pz+rz*side*.56))bush(px+rx*side*.56,pz+rz*side*.56,.40+random()*.31,(i+j)%4===0);
    const size=.18+random()*.33;
    collect('stone',px,.045,pz,size*1.06,size*.48,size*.82,[0x747a82,0x5b6671,0x626c76][(i+j)%3],random()*6);
    if((i+j)%3!==0)bush(px+rx*side*.25,pz+rz*side*.25,size*.74,(i+j)%5===0);
@@ -96,7 +97,7 @@ export function addGardenBamboo({T,world,beam,random}){
  for(const [cx,cz,count] of [[.87,-6.29,13],[2.92,-7.48,17],[5.13,-7.12,17],[7.0,-6.18,10],[9.62,-5.22,9]]){
   for(let i=0;i<count;i++){
    const x=cx+(random()-.5)*1.13,z=cz+(random()-.5)*.96;
-   const h=1.57+random()*1.79,a=random()*6.283,lean=.14+random()*.43;
+   const h=2.38+random()*2.16,a=random()*6.283,lean=.14+random()*.43;
    const tip=[x+Math.cos(a)*lean,h,z+Math.sin(a)*lean];
    beam(world,[x,-.015,z],tip,.012+random()*.009,i%3?0x677e50:0x7f8e56);
    for(let tier=0;tier<3;tier++){

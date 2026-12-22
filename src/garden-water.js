@@ -29,11 +29,11 @@ float waterNoise(vec2 p){
     vec2 q=p-gardenSpots[i].xy;
     float reach=smoothstep(-.31,.15,q.y)*exp(-abs(q.y)*1.05);
     float spread=.16+clamp(q.y,0.,3.)*.18;
-    float distance=(q.x-q.y*.23+wave.x*.075)/spread;
+    float distance=(q.x+q.y*.17+wave.x*.075)/spread;
     float across=exp(-distance*distance);
     float grain=waterNoise(vec2(floor(p.x*12.+wave.y*.18),floor(p.y*25.)));
     float line=pow(max(0.,sin(q.y*39.+wave.x*2.0)),6.);
-    lightTrail+=gardenSpots[i].z*reach*across*(.11+line*.62+grain*.09);
+    lightTrail+=gardenSpots[i].z*reach*across*(.17+line*1.05+grain*.14);
    }
    outgoingLight+=vec3(1.,.47,.16)*lightTrail;
    #include <opaque_fragment>`);

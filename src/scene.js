@@ -9,7 +9,7 @@ import {furnishApartment} from './apartment-scene.js';
 const world=new T.Scene();
 world.fog=new T.FogExp2(0x526775,0);
 const camera=new T.OrthographicCamera();
-camera.position.set(...(isGarden?[9.3,23.8,30]:isApartment?[-7.5,14,22]:[10,11,15]));
+camera.position.set(...(isGarden?[-5.4,22.5,30]:isApartment?[-7.5,14,22]:[10,11,15]));
 camera.lookAt(...(isGarden?[.42,.36,.63]:isApartment?[.45,.64,2.25]:[-.27,.65,-.26]));
 const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
 const host=document.querySelector('#scene');
@@ -1523,7 +1523,7 @@ for(const [x,y,z,w,d,turn] of (!isCottage?[]:[
 function resize(){
  const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;
  const aspect=w/h;
- const viewHeight=isGarden?Math.max(18.15,23.75/aspect):isApartment?Math.max(15.0,25.5/aspect):Math.max(12.1,17.0/aspect);
+ const viewHeight=isGarden?Math.max(15.65,22.15/aspect):isApartment?Math.max(15.0,25.5/aspect):Math.max(12.1,17.0/aspect);
  camera.left=-viewHeight*aspect/2;camera.right=-camera.left;
  camera.top=viewHeight/2;camera.bottom=-camera.top;camera.near=.1;camera.far=60;
  camera.updateProjectionMatrix();renderer.setSize(w,h);
