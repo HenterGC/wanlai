@@ -2,6 +2,8 @@
 
 一个可以走进去听的 3D 声景。戴上耳机，在雨庭小屋开一扇窗，听听院子里的雨声怎样变化。沿着长廊走到街边，或者到池畔小屋，循着落水声找一处座位。
 
+基于 Three.js 和 Web Audio 构建，无 npm 依赖。[English](#english)
+
 ## 试玩
 
 在 [Releases](https://github.com/HenterGC/wanlai/releases) 下载离线 HTML，用支持 WebGL 2 的浏览器打开，点击「开始试听」。从左上角切换雨庭小屋、长廊公寓和池畔小屋。
@@ -27,3 +29,12 @@
 ## 历史与素材
 
 见 [版本索引](VERSIONING.md) 和 [更新日志](CHANGELOG.md)。[Three.js](vendor/LICENSE) 保留 MIT 许可。新闻节选和犬吠录音的署名、改编信息及 CC 许可见 [录音来源](audio/SOURCES.md)。这些许可只适用于对应素材。项目原创部分暂未指定开源许可。
+
+## English
+
+Wanlai is a walkable 3D soundscape built with Three.js and Web Audio, with no npm dependencies. Put on headphones, open a window in the rainy courtyard house, and hear how distance, walls, and open windows change the rain outside. Switch between three scenes from the top-left menu: courtyard house, corridor apartment, and pond house.
+
+- Download the standalone offline HTML from [Releases](https://github.com/HenterGC/wanlai/releases) and open it in a WebGL 2 browser, or run `npm run dev` locally with Node.js and Python 3 (visit `http://127.0.0.1:4173/`).
+- Click the ground to walk around. Arrange items in the scene, adjust weather, lighting, and time, and optionally load local audio files (kept strictly in the current page).
+- Layout changes are saved in your browser for the same origin. Use `?scene=pond-house` to jump straight to the pond house.
+- [Three.js](vendor/LICENSE) uses the MIT license; third-party audio attributions and CC licenses are listed in [audio/SOURCES.md](audio/SOURCES.md). No open-source license has been assigned to the original project code yet.
