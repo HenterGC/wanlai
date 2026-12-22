@@ -3,8 +3,7 @@ import {layout,catalog,roomNames,streetPoint,restingSpots,bedroomBed,isApartment
 import {weatherProfiles} from './weather.js';
 import {lightingAt} from './time.js';
 import {groundAt} from './walk.js';
-import {createGardenView,gardenImagePoints} from './garden-view.js';
-import {furnishGarden} from './garden-scene.js';
+import {createGardenView,gardenImagePoints,gardenLights} from './garden-view.js';
 import {inPond} from './garden-layout.js';
 import {furnishApartment} from './apartment-scene.js';
 const world=new T.Scene();
@@ -15,23 +14,14 @@ camera.lookAt(...(isGarden?[0,.42,.23]:isApartment?[.45,.64,2.25]:[-.27,.65,-.26
 const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
 const host=document.querySelector('#scene');
 host.append(renderer.domElement);
-const gardenView=isGarden?createGardenView(host):null;
-const gardenToggle=isGarden?document.querySelector('#garden-view-toggle'):null;
-let artworkMode=false;
-export function setGardenArtwork(show){
- if(!gardenView)return;
- artworkMode=show;
- host.classList.toggle('garden-artwork-mode',show);
- gardenToggle.textContent=show?'立体视图':'原图视图';
-}
-if(gardenToggle){
- gardenToggle.hidden=false;
- gardenToggle.onclick=()=>{if(!host.parentElement.classList.contains('placing'))setGardenArtwork(!artworkMode);};
- setGardenArtwork(true);
+const gardenView=isGarden?createGardenView(host,renderer.domElement):null;
+if(gardenView){
+ renderer.domElement.classList.add('garden-input');
+ renderer.setSize(128,128,false);
 }
 renderer.domElement.setAttribute('aria-label','可点选的'+layout.name);
 renderer.setPixelRatio(Math.min(2,devicePixelRatio));
-renderer.shadowMap.enabled=true;
+renderer.shadowMap.enabled=!isGarden;
 renderer.shadowMap.type=T.PCFShadowMap;
 renderer.toneMapping=T.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.20;
@@ -102,7 +92,7 @@ function beam(p,a,b,r,m){
 let seed=1083;
 function random(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}
 const warm=[], fixtureMaterials=[], yardTiles=[], outsideTiles=[], paneRain=[];
-export const lightFixtures=new Map();
+export const lightFixtures=new Map(isGarden?gardenLights.map(([id,room])=>['garden-light-'+id,room]):[]);
 function lightTarget(root,id,zone){
  root.userData={...root.userData,light:id,zone};targets.push(root);
  if(typeof zone!=='function')lightFixtures.set(id,zone);
@@ -746,9 +736,6 @@ if(isApartment){
  const slope=box(world,(stairs.left+stairs.right)/2,stairs.bottom/2,stairs.z,stairs.right-stairs.left,.02,stairs.width,new T.MeshBasicMaterial({visible:false}),false);
  slope.rotation.z=Math.atan2(-stairs.bottom,stairs.right-stairs.left);slope.userData={room:'yard'};targets.push(slope);
 }
-const updateGarden=isGarden?furnishGarden({
- T,layout,world,group,box,cylinder,beam,gem,mesh,material,targets,lantern,lowTree,gardenPlant,
-}):null;
 // The street and neighboring roofs establish context without obstructing the cutaway.
 const streetColor=new T.Color(0x344153);
 const asphalt=new T.MeshStandardMaterial({color:streetColor,roughness:.94});
@@ -1329,6 +1316,7 @@ function createItem(item){
 }
 export function syncItem(item){
  let g=models.get(item.id);if(!g){g=createItem(item);models.set(item.id,g);}
+ if(gardenView)g.userData.gardenItem=item;
  g.userData.lightRoom=item.room;if(item.kind==='lamp')lightFixtures.set('item-light-'+item.id,item.room);item.motionPosition=null;item.walk=null;if(item.activity)item.walkFinished=item.activity.at;g.position.set(item.x,item.y,item.z);g.rotation.y=item.angle;
 }
 export function removeItem(id){
@@ -1516,7 +1504,7 @@ function resize(){
  const viewHeight=isGarden?Math.max(14.0,16.7/aspect):isApartment?Math.max(15.0,25.5/aspect):Math.max(12.1,17.0/aspect);
  camera.left=-viewHeight*aspect/2;camera.right=-camera.left;
  camera.top=viewHeight/2;camera.bottom=-camera.top;camera.near=.1;camera.far=60;
- camera.updateProjectionMatrix();renderer.setSize(w,h);
+ camera.updateProjectionMatrix();if(!isGarden)renderer.setSize(w,h);
 }
 new ResizeObserver(resize).observe(host);
 resize();
@@ -1607,12 +1595,21 @@ export function canRotateOnTable(item,angle){
  return Math.abs(item.x-support.x)+edgeX<=support.w/2+1e-6&&
   Math.abs(item.z-support.z)+edgeZ<=support.d/2+1e-6;
 }
+function tableFits(table,kind,angle){
+ const [edgeX,edgeZ]=tableFootprint(kind,angle);
+ return table.w>=edgeX*2&&table.d>=edgeZ*2;
+}
 export function pick(event,placement,kind,angle=0){
- if(artworkMode){
-  const point=gardenView.hit(event);
-  return point?groundAt(point.x,point.z):null;
- }
  const surface=placement?catalog[kind].surface:null;
+ if(gardenView){
+  const visibleItems=Array.from(models.values(),model=>model.userData.gardenItem).filter(item=>item&&!detached.has(item.kind));
+  const point=gardenView.pick(event,surface,kind,visibleItems,table=>tableFits(table,kind,angle));
+  if(!point||point.item||point.rest||point.room||point.invalid)return point;
+  const ground=groundAt(point.x,point.z);
+  if(surface==='outdoor'&&!outdoorRoom(ground.room))return {invalid:'这个物品要放在屋外。'};
+  const area=layout.outdoorAreas.find(area=>area.name===ground.placeName)?.id??null;
+  return {...ground,area};
+ }
  if(surface==='hang'){
   const rect=canvas.getBoundingClientRect();
   let nearest=null,distance=event.pointerType==='touch'?29:22;
@@ -1673,9 +1670,13 @@ export function pick(event,placement,kind,angle=0){
  }
  return null;
 }
-let ghost;
-export function previewItem(kind,point){
+let ghost,gardenPreview=null;
+export function previewItem(kind,point,angle=point?.angle??0){
  const mode=kind?catalog[kind].surface:null;
+ if(gardenView){
+  gardenView.showGuides(mode,table=>tableFits(table,kind,angle));
+  gardenPreview=point;
+ }
  const onTables=mode==='table'||mode==='floorOrTable';
  for(const {surface,guide} of supportGuides){
   guide.visible=onTables&&surface.w>=tableMargins[kind][0]*2&&surface.d>=tableMargins[kind][1]*2;
@@ -1716,8 +1717,9 @@ const hitLabel=badge('屋檐滴水','drip-tag',()=>canvas.dispatchEvent(new Cust
 const placedLabel=badge('','item-tag');placedLabel.hidden=true;
 const scratch=new T.Vector3();
 function positionBadge(el,x,y,z,imagePoint){
- if(artworkMode&&imagePoint){
-  const [left,top]=gardenView.screen(imagePoint[3],imagePoint[4]);
+ if(gardenView){
+  const [u,v]=imagePoint?imagePoint.slice(3):gardenView.position({x,y,z});
+  const [left,top]=gardenView.screen(u,v);
   el.style.left=left+'px';el.style.top=top+'px';
   return;
  }
@@ -1740,14 +1742,65 @@ const lightPosition=new T.Vector3();
 let rainAmount=.84,wetness=1,snowAmount=0,snowDepth=0,clock=0,lastFrame=0,lastDrip=0,flashAt=-3;
 
 export const canvas=renderer.domElement;
+
+const spriteWorld=new T.Scene();
+const spriteCamera=new T.OrthographicCamera(-1.28,1.28,1.28,-1.28,.1,20);
+spriteCamera.position.set(3.4,3.95,5.8);
+spriteCamera.lookAt(0,.74,0);
+const spriteMoon=new T.DirectionalLight(0xd9e7ff,2.05);
+spriteMoon.position.set(-2,5,4);
+spriteWorld.add(spriteMoon,new T.HemisphereLight(0xb9d6ff,0x817577,1.37));
+const spriteCache=new WeakMap();
+const spriteOrigin=new T.Vector3();
+function gardenSprite(model,refresh,key){
+ let sprite=spriteCache.get(model);
+ if(!sprite){
+  const image=document.createElement('canvas');
+  image.width=image.height=128;
+  sprite={image,key:null};spriteCache.set(model,sprite);
+ }
+ if(!refresh&&sprite.key===key)return sprite.image;
+ const parent=model.parent;
+ spriteOrigin.copy(model.position);
+ model.position.set(0,0,0);
+ spriteWorld.add(model);
+ try{
+  renderer.render(spriteWorld,spriteCamera);
+  const brush=sprite.image.getContext('2d');
+  brush.clearRect(0,0,128,128);
+  brush.drawImage(canvas,0,0,128,128);
+ }finally{
+  parent.add(model);model.position.copy(spriteOrigin);
+ }
+ sprite.key=key;
+ return sprite.image;
+}
+function renderGarden(state,preview,traveler){
+ const entries=[];
+ function add(model,point,refresh,key,opacity=1){
+  const [x,y]=gardenView.position(point);
+  entries.push({image:gardenSprite(model,refresh,key),x,y,size:174,opacity});
+ }
+ for(const [id,model] of models){
+  const item=state.items.get(id);
+  if(!item||detached.has(item.kind))continue;
+  const appearance=item.kind==='lamp'?model.userData.shade?.emissiveIntensity.toFixed(2):isPowered(item);
+  add(model,item.motionPosition?{...item,...item.motionPosition}:item,
+   Boolean(item.activity||item.motionPosition||item.kind==='tv'&&isPowered(item)),item.angle+':'+appearance);
+ }
+ add(traveler,state.listener,Boolean(state.listener.moving||state.listener.posture),state.listener.angle+':'+(state.listener.posture??'stand'));
+ if(preview&&ghost?.visible)add(ghost,preview,false,ghost.rotation.y,.69);
+ gardenView.drawSprites(entries);
+}
+
 export function animate(getState,onHit,onActivity,onMove){
- let motionUpdated=0,actorWasMoving=false,previewFlashAt=-10,nextPreviewFlash=null;
+ let motionUpdated=0,actorWasMoving=false,previewFlashAt=-10,nextPreviewFlash=null,nextGardenDraw=0;
  const frost=new T.Color(0xbecdd8);
  function frame(ms){
   requestAnimationFrame(frame);
   const dt=Math.min(.05,(ms-lastFrame)/1000||.016);lastFrame=ms;clock+=dt;
   onActivity(dt,clock);
-  const state=getState(),{listener,opened,time,rain,weather,lights,selected,bucket,placing}=state;
+  const state=getState(),{listener,opened,time,rain,weather,selected,bucket,placing}=state;
   const profile=weatherProfiles[weather];
   const mix=1-Math.exp(-dt*6);
   for(const [room,line] of floorOutlines){
@@ -1800,7 +1853,7 @@ export function animate(getState,onHit,onActivity,onMove){
   }
   puddles.forEach((m,i)=>{m.opacity=wetness*((i===0||i===4||i===5)?.58*T.MathUtils.lerp(.24,1,warmth):.35);});
   crowns.forEach((m,i)=>{m.rotation.z=Math.sin(clock*1.35+i*.52)*(.012+profile.wind*.051);});
-  yardRain(clock,rainAmount);outsideRain(clock,rainAmount);updateGarden?.(clock,rainAmount,time!=='day'&&Object.values(lights).some(Boolean));
+  if(!isGarden){yardRain(clock,rainAmount);outsideRain(clock,rainAmount);}
   for(const [o,side] of hinges)o.rotation.y=T.MathUtils.lerp(o.rotation.y,opened?-side*1.19:0,mix);
   const taps=state.items.get('windowRain')?.activity;
   const glassBurst=taps&&clock-taps.at<taps.duration;
@@ -1899,14 +1952,24 @@ export function animate(getState,onHit,onActivity,onMove){
   placedLabel.hidden=!item||detached.has(item.kind);
   if(!placedLabel.hidden){
    placedLabel.textContent=catalog[item.kind].name;
-   positionBadge(placedLabel,item.motionPosition?.x??item.x,item.y+({tv:1.14,pan:.44,chime:.13,fan:1.17,clock:.16,bucket:.66,plant:.84,radio:.61,person:1.49,dog:.91,cat:.75,bird:.53,speaker:.72,bicycle:.97}[item.kind]||.66),item.motionPosition?.z??item.z);
+   if(gardenView){
+    const [u,v]=gardenView.position(item.motionPosition?{...item,...item.motionPosition}:item);
+    const [left,top]=gardenView.screen(u+43,v-41);
+    placedLabel.style.left=left+'px';placedLabel.style.top=top+'px';
+   }else positionBadge(placedLabel,item.motionPosition?.x??item.x,item.y+({tv:1.14,pan:.44,chime:.13,fan:1.17,clock:.16,bucket:.66,plant:.84,radio:.61,person:1.49,dog:.91,cat:.75,bird:.53,speaker:.72,bicycle:.97}[item.kind]||.66),item.motionPosition?.z??item.z);
   }
   for(const {o,delay,period} of ripples){
    const p=(clock/period+delay)%1;
    o.scale.setScalar(.025+p*.22);o.material.opacity=rainAmount*(1-p)*.34;
   }
-  if(artworkMode)gardenView.showPosition(listener);
-  else renderer.render(world,camera);
+  if(gardenView){
+   gardenView.applyLights(state);
+   if(clock>=nextGardenDraw){
+    nextGardenDraw=clock+.033;
+    gardenView.drawWeather(clock,{rain:rainAmount,snow:snowAmount,fog:profile.fog,wind:profile.wind,brightness:1+(1-warmth)*.54,lightning});
+    renderGarden(state,gardenPreview,traveler);
+   }
+  }else renderer.render(world,camera);
  }
  const l=getState().listener;spot.position.set(l.x,l.y,l.z);traveler.position.copy(spot.position);
  requestAnimationFrame(frame);

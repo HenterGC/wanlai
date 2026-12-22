@@ -1,4 +1,4 @@
-import {animate,canvas,setGardenArtwork,changeWall,pick,canRotateOnTable,previewItem,removeItem,syncItem,highlightInteraction,lightFixtures,addFootprint} from './scene.js';
+import {animate,canvas,changeWall,pick,canRotateOnTable,previewItem,removeItem,syncItem,highlightInteraction,lightFixtures,addFootprint} from './scene.js';
 import {catalog,connections,exteriorGlassWalls,itemCategories,layout,roomNames,walkTargets,streetPoint,restingSpots,isApartment,isGarden,isCottage,sceneId,outdoorRoom,hasPower,isPowered} from './layout.js';
 import {SoundHouse} from './audio.js';
 import {weatherProfiles} from './weather.js';
@@ -22,6 +22,7 @@ const items=saved?.items??new Map(layout.starting.map(item=>[item.id,{...item}])
 const sceneSelect=$('#scene-select');
 sceneSelect.value=sceneId;
 document.title='万籁 · '+layout.name;
+if(isGarden)$('#listen-tip').textContent='点石径行走，点灯开关。戴耳机可听出方向。';
 $('.stage').dataset.scene=sceneSelect.value;
 $('.stage').setAttribute('aria-label',layout.name+'场景');
 sceneSelect.onchange=()=>{
@@ -429,7 +430,7 @@ function stagePlacement(point){
  candidate=null;
  placementError=point?.invalid??(point?blockedPlacement(point,placing):'');
  if(point&&!placementError)candidate={...point,angle:point.angle??items.get(placing.id)?.angle??0};
- previewItem(placing.kind,candidate);
+ previewItem(placing.kind,candidate,items.get(placing.id)?.angle??0);
  const hint=placementHint();
  hint.textContent=placementError||(candidate?catalog[placing.kind].name+' · '+(candidate.placeName??roomNames[candidate.room])+(placing.touch?'，确认后放下':'，点击放好'):surfaceText[catalog[placing.kind].surface]);
  $('#placement').classList.toggle('invalid',Boolean(placementError));
@@ -442,7 +443,6 @@ function updatePreview(event){
  if(placing)stagePlacement(pick(event,true,placing.kind,items.get(placing.id)?.angle??0));
 }
 function startPlacement(kind,id){
- if(isGarden)setGardenArtwork(false);
  $('#scene-notice').hidden=true;
  state.placing={kind,id,touch:matchMedia('(pointer: coarse), (max-width: 600px)').matches};
  candidate=null;placementError='';$('.stage').classList.add('placing');
@@ -451,7 +451,7 @@ function startPlacement(kind,id){
  const text=put('span',surfaceText[catalog[kind].surface]);text.id='placement-text';text.setAttribute('aria-live','polite');
  const confirm=button('放这里',()=>place());confirm.id='confirm-placement';confirm.disabled=true;confirm.hidden=!state.placing.touch;
  box.append(text,confirm,button('取消',stopPlacement));
- previewItem(kind,null);
+ previewItem(kind,null,items.get(id)?.angle??0);
  if(matchMedia('(max-width: 820px)').matches)$('.stage').scrollIntoView({behavior:'instant'});
  note();
 }
@@ -581,6 +581,17 @@ async function triggerProp(item){
  const duration=audio.hit(item.id,.94,{duration:item.kind==='doorbell'?1.65:2.45,rateSpread:.016});
  if(duration)item.activity={at:sceneClock,duration};
 }
+function toggleFixture(id,zone){
+ if(!zone)return;
+ state.lightOverrides.set(id,!isLightOn(id,zone));
+ renderLights();saveNow();
+}
+canvas.addEventListener('switch-fixture',event=>{
+ if(!state.placing)toggleFixture(event.detail,lightFixtures.get(event.detail));
+});
+canvas.addEventListener('garden-rest',()=>{
+ if(!state.placing)restAt('pavilionSeat');
+});
 canvas.addEventListener('click',event=>{
  if(state.placing){if(!state.placing.touch)place(event);return;}
  const hit=pick(event);
@@ -589,12 +600,13 @@ canvas.addEventListener('click',event=>{
  if(hit.rest){restAt(hit.rest);return;}
  if(hit.light){
   const zone=typeof hit.zone==='function'?hit.zone():hit.zone;
-  if(zone){state.lightOverrides.set(hit.light,!isLightOn(hit.light,zone));renderLights();saveNow();}
+  toggleFixture(hit.light,zone);
   return;
  }
  if(hit.item){
   const item=items.get(hit.item);
   if(item&&!event.shiftKey){
+   if(isGarden&&item.kind==='lamp'){toggleFixture('item-light-'+item.id,item.room);return;}
    if(hasPower(item.kind)){togglePower(item);return;}
    if(['doorbell','keyboard'].includes(item.kind)){triggerProp(item);return;}
   }

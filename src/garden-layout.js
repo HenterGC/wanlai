@@ -62,7 +62,7 @@ export const gardenPassages=[
  {rooms:['yard','bamboo'],x:4.75,z:-2.99,axis:'z',width:1.55},
 ];
 export const gardenRest={
- pavilionSeat:{label:'坐下听雨',result:'坐在水亭',approach:{x:-3.86,z:.01,room:'pavilion'},x:-3.22,y:.23,z:.21,angle:Math.PI,posture:'sit'},
+ pavilionSeat:{label:'坐下听雨',result:'坐在水亭',approach:{x:-3.85,z:-.15,room:'pavilion'},x:-3.22,y:.23,z:.21,angle:Math.PI,posture:'sit'},
 };
 export const gardenObstacles=[
  ...garden.walls.map(({x,z,length,axis})=>({x,z,w:axis==='x'?length:.17,d:axis==='z'?length:.17})),
