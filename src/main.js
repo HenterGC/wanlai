@@ -1,4 +1,4 @@
-import {animate,canvas,changeWall,pick,canRotateOnTable,previewItem,removeItem,syncItem,highlightInteraction,lightFixtures,addFootprint} from './scene.js';
+import {animate,canvas,setGardenArtwork,changeWall,pick,canRotateOnTable,previewItem,removeItem,syncItem,highlightInteraction,lightFixtures,addFootprint} from './scene.js';
 import {catalog,connections,exteriorGlassWalls,itemCategories,layout,roomNames,walkTargets,streetPoint,restingSpots,isApartment,isGarden,isCottage,sceneId,outdoorRoom,hasPower,isPowered} from './layout.js';
 import {SoundHouse} from './audio.js';
 import {weatherProfiles} from './weather.js';
@@ -442,6 +442,7 @@ function updatePreview(event){
  if(placing)stagePlacement(pick(event,true,placing.kind,items.get(placing.id)?.angle??0));
 }
 function startPlacement(kind,id){
+ if(isGarden)setGardenArtwork(false);
  $('#scene-notice').hidden=true;
  state.placing={kind,id,touch:matchMedia('(pointer: coarse), (max-width: 600px)').matches};
  candidate=null;placementError='';$('.stage').classList.add('placing');

@@ -3,6 +3,7 @@ import {layout,catalog,roomNames,streetPoint,restingSpots,bedroomBed,isApartment
 import {weatherProfiles} from './weather.js';
 import {lightingAt} from './time.js';
 import {groundAt} from './walk.js';
+import {createGardenView,gardenImagePoints} from './garden-view.js';
 import {furnishGarden} from './garden-scene.js';
 import {inPond} from './garden-layout.js';
 import {furnishApartment} from './apartment-scene.js';
@@ -14,6 +15,20 @@ camera.lookAt(...(isGarden?[0,.42,.23]:isApartment?[.45,.64,2.25]:[-.27,.65,-.26
 const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
 const host=document.querySelector('#scene');
 host.append(renderer.domElement);
+const gardenView=isGarden?createGardenView(host):null;
+const gardenToggle=isGarden?document.querySelector('#garden-view-toggle'):null;
+let artworkMode=false;
+export function setGardenArtwork(show){
+ if(!gardenView)return;
+ artworkMode=show;
+ host.classList.toggle('garden-artwork-mode',show);
+ gardenToggle.textContent=show?'立体视图':'原图视图';
+}
+if(gardenToggle){
+ gardenToggle.hidden=false;
+ gardenToggle.onclick=()=>{if(!host.parentElement.classList.contains('placing'))setGardenArtwork(!artworkMode);};
+ setGardenArtwork(true);
+}
 renderer.domElement.setAttribute('aria-label','可点选的'+layout.name);
 renderer.setPixelRatio(Math.min(2,devicePixelRatio));
 renderer.shadowMap.enabled=true;
@@ -1593,6 +1608,10 @@ export function canRotateOnTable(item,angle){
   Math.abs(item.z-support.z)+edgeZ<=support.d/2+1e-6;
 }
 export function pick(event,placement,kind,angle=0){
+ if(artworkMode){
+  const point=gardenView.hit(event);
+  return point?groundAt(point.x,point.z):null;
+ }
  const surface=placement?catalog[kind].surface:null;
  if(surface==='hang'){
   const rect=canvas.getBoundingClientRect();
@@ -1696,7 +1715,12 @@ const outsideLabels=(isGarden?layout.outdoorAreas.filter(area=>['entry','east','
 const hitLabel=badge('屋檐滴水','drip-tag',()=>canvas.dispatchEvent(new CustomEvent('place-drip')));
 const placedLabel=badge('','item-tag');placedLabel.hidden=true;
 const scratch=new T.Vector3();
-function positionBadge(el,x,y,z){
+function positionBadge(el,x,y,z,imagePoint){
+ if(artworkMode&&imagePoint){
+  const [left,top]=gardenView.screen(imagePoint[3],imagePoint[4]);
+  el.style.left=left+'px';el.style.top=top+'px';
+  return;
+ }
  scratch.set(x,y,z).project(camera);
  el.style.left=((scratch.x/2+.5)*100)+'%';
  el.style.top=((.5-scratch.y/2)*100)+'%';
@@ -1865,11 +1889,11 @@ export function animate(getState,onHit,onActivity,onMove){
    label.classList.toggle('current',listener.room===def.id&&!listener.placeName);
    const offset=isGarden?[0,0]:isApartment?{bed:[.95,-.83],living:[.32,-.86],kitchen:[-.73,-.86],hall:[-3,.73],balcony:[.98,.55]}[def.id]:
     {bed:[-.54,.85],living:[.96,-.93],kitchen:[.48,-.19],yard:[-.83,.77]}[def.id];
-   positionBadge(label,def.x+offset[0],.05,def.z+offset[1]);
+   positionBadge(label,def.x+offset[0],.05,def.z+offset[1],isGarden?gardenImagePoints.find(p=>p[0]===def.id):null);
   }
   for(const {area,el} of outsideLabels){
    el.classList.toggle('current',listener.placeName===area.name);
-   positionBadge(el,area.x,area.y+.035,area.z+((isApartment||isGarden)?0:area.id==='grove'?.61:area.id==='garden'?-.63:area.id==='street'?-.23:area.id==='verge'||area.id==='sideyard'?0:.75));
+   positionBadge(el,area.x,area.y+.035,area.z+((isApartment||isGarden)?0:area.id==='grove'?.61:area.id==='garden'?-.63:area.id==='street'?-.23:area.id==='verge'||area.id==='sideyard'?0:.75),isGarden?gardenImagePoints.find(p=>p[0]===area.id):null);
   }
   const item=state.items.get(selected);
   placedLabel.hidden=!item||detached.has(item.kind);
@@ -1881,7 +1905,8 @@ export function animate(getState,onHit,onActivity,onMove){
    const p=(clock/period+delay)%1;
    o.scale.setScalar(.025+p*.22);o.material.opacity=rainAmount*(1-p)*.34;
   }
-  renderer.render(world,camera);
+  if(artworkMode)gardenView.showPosition(listener);
+  else renderer.render(world,camera);
  }
  const l=getState().listener;spot.position.set(l.x,l.y,l.z);traveler.position.copy(spot.position);
  requestAnimationFrame(frame);

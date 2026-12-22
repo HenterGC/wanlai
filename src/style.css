@@ -58,3 +58,11 @@
 header #scene-select{width:auto;max-width:180px;min-height:34px;color:#c3d4d9;background:#1b2d3c;border:1px solid #3a5363;padding:5px 8px}
 .stage[data-scene=apartment] .room-tag{font-size:11px}
 @media(max-width:600px){.stage[data-scene=apartment] .room-tag{font-size:9px;padding:4px 5px}}
+
+.garden-artwork{position:absolute;pointer-events:none;display:none}
+.garden-artwork img{display:block;width:100%;height:100%}
+.garden-artwork-mode .garden-artwork{display:block}
+#scene.garden-artwork-mode canvas{opacity:0}
+.garden-artwork-mode .item-tag,.garden-artwork-mode .drip-tag{display:none}
+.garden-listener{position:absolute;translate:-50% -50%;width:12px;height:12px;border:2px solid #b7fff1;background:#258c86;border-radius:50%;box-shadow:0 0 0 3px #112d39a8}
+#garden-view-toggle{white-space:nowrap;min-height:32px;padding:5px 9px}
