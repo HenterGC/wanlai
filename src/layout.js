@@ -1,7 +1,12 @@
 import {apartment,apartmentPassages,apartmentConnections,apartmentWalkTargets,apartmentRest} from './apartment-layout.js';
-export const isApartment=new URLSearchParams(globalThis.location?.search).get('scene')==='apartment';
-export const outdoorRoom=room=>room==='yard'||(isApartment&&room==='balcony');
-export const roomNames={bed:'卧室',living:'客厅',kitchen:'厨房',yard:isApartment?'楼下':'庭院',...(isApartment?{hall:'长走廊',balcony:'阳台'}:{})};
+import {garden,gardenWalkTargets,gardenPassages,gardenRest} from './garden-layout.js';
+const requestedScene=new URLSearchParams(globalThis.location?.search).get('scene');
+export const isApartment=requestedScene==='apartment';
+export const isGarden=requestedScene==='garden';
+export const sceneId=isGarden?'garden':isApartment?'apartment':'cottage';
+export const isCottage=sceneId==='cottage';
+export const outdoorRoom=room=>room==='yard'||(isApartment&&room==='balcony')||(isGarden&&['gallery','pavilion','bamboo'].includes(room));
+export const roomNames=isGarden?{yard:'园径',gallery:'临水廊',pavilion:'听雨亭',living:'水厅',bamboo:'竹庭'}:{bed:'卧室',living:'客厅',kitchen:'厨房',yard:isApartment?'楼下':'庭院',...(isApartment?{hall:'长走廊',balcony:'阳台'}:{})};
 export const catalog=Object.fromEntries([
  ['tv','电视','table'],['pan','炒锅','table'],['chime','风铃','hang'],['radio','收音机','table'],
  ['fan','风扇','floor'],['clock','挂钟','hang'],['bucket','铁桶','floor'],['plant','盆栽','floorOrTable'],
@@ -14,7 +19,7 @@ export const catalog=Object.fromEntries([
 const powerDefaults={tv:true,pan:false,turntable:false,kettle:false,fountain:false,fridge:true};
 export const hasPower=kind=>Object.hasOwn(powerDefaults,kind);
 export const isPowered=item=>!hasPower(item.kind)||(item.powered??powerDefaults[item.kind]);
-export const exteriorGlassWalls=isApartment?
+export const exteriorGlassWalls=isGarden?{}:isApartment?
  {'bed-out':'bed','living-back':'living','kitchen-back':'kitchen','kitchen-side':'kitchen','balcony-door':'hall'}:{
  'living-back':'living','living-side':'living','living-out':'living',
  'kitchen-back':'kitchen','kitchen-side':'kitchen','bed-front':'bed','bed-out':'bed',
@@ -78,25 +83,25 @@ const cottage={
  ].map(([room,x,y,z,angle=0,placeName])=>({room,x,y,z,angle,placeName})),
  drip:{x:-1.18,z:1.16,room:'yard'},
 };
-export const layout=isApartment?apartment:cottage;
-export const connections=isApartment?apartmentConnections:[
+export const layout=isGarden?garden:isApartment?apartment:cottage;
+export const connections=isGarden?[['yard','living','hall-back',.48,1640]]:isApartment?apartmentConnections:[
  ['bed','yard','bed-out',.20,510],['bed','living','bed-inner',.48,1590],
  ['living','kitchen','divider',.57,1900],['living','yard','living-out',.40,1040],
  ['bed','kitchen','bed-inner',.39,1270],['kitchen','yard','kitchen-side',.32,920],
 ];
 
 // Real gaps in the existing geometry. The bedroom window carries sound but people use the door.
-export const passages=isApartment?apartmentPassages:[
+export const passages=isGarden?gardenPassages:isApartment?apartmentPassages:[
  {rooms:['yard','living'],x:-2.66,z:0,axis:'z',width:3.08},
  {rooms:['living','kitchen'],x:0,z:-1.08,axis:'x',width:1.84},
  {rooms:['kitchen','bed'],x:.81,z:0,axis:'z',width:.84},
 ];
-export const walkTargets=isApartment?apartmentWalkTargets:{
+export const walkTargets=isGarden?gardenWalkTargets:isApartment?apartmentWalkTargets:{
  bed:{x:.65,z:2.55},living:{x:-1.21,z:-.76},kitchen:{x:1.27,z:-1.05},yard:{x:-2.12,z:2.63},
 };
 
 export const streetPoint={id:'street',name:'街边',room:'yard',x:-.88,z:7.1,y:layout.outdoorGround.y};
-export const restingSpots=isApartment?apartmentRest:{
+export const restingSpots=isGarden?gardenRest:isApartment?apartmentRest:{
  chair:{label:'坐门口椅子',result:'坐着',approach:{x:-2.60,z:4.90,room:'yard'},x:-3.02,z:4.91,y:.015,angle:Math.PI*.15,posture:'sit'},
  sofa:{label:'坐沙发',result:'坐着',approach:{x:-1.23,z:-1.38,room:'living'},x:-2.07,z:-1.54,y:.10,angle:Math.PI,posture:'sit'},
  bed:{label:'躺床上',result:'躺着',approach:{x:.91,z:bedroomBed.z,room:'bed'},

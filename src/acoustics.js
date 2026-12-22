@@ -1,4 +1,4 @@
-import {connections,isApartment,isPowered,layout,outdoorRoom,passages} from './layout.js';
+import {connections,isApartment,isGarden,isPowered,layout,outdoorRoom,passages} from './layout.js';
 const materials={
  brick:{gain:.81,cutoff:.73},wood:{gain:1.59,cutoff:2.18},glass:{gain:1.19,cutoff:3.64},
 };
@@ -10,6 +10,9 @@ export const roomAcoustics={
  kitchen:{tail:.43,decay:4.1,absorption:4300,reflections:[.012,.025,.051],level:.73},
  ...(isApartment?{hall:{tail:.54,decay:3.9,absorption:2400,reflections:[.017,.041,.085],level:.76},
   balcony:{tail:.19,decay:5.5,absorption:3800,reflections:[.026,.054],level:.26}}:{}),
+ ...(isGarden?{gallery:{tail:.24,decay:5.1,absorption:2800,reflections:[.022,.051],level:.36},
+  pavilion:{tail:.21,decay:5.4,absorption:3100,reflections:[.024,.048],level:.30},
+  bamboo:{tail:.11,decay:7,absorption:1750,reflections:[.035,.058],level:.17}}:{}),
  yard:{tail:.16,decay:6.5,absorption:2500,reflections:[.044,.083],level:.16},
 };
 const lerp=(a,b,w)=>a+(b-a)*w;
@@ -28,7 +31,7 @@ for(const origin of Object.keys(roomAcoustics)){
  }
 }
 function transmissionFor(source,from,to,listener,opened,wallMaterials){
- if(from===to||(isApartment&&outdoorRoom(from)&&outdoorRoom(to)))return {transmission:1,cutoff:18000,x:source.x,z:source.z,routeExtra:0};
+ if(from===to||((isApartment||isGarden)&&outdoorRoom(from)&&outdoorRoom(to)))return {transmission:1,cutoff:18000,x:source.x,z:source.z,routeExtra:0};
  const route=doorwayRoutes.get(to+':'+from)??[];
  const edge=connections.find(([a,b])=>(a===from&&b===to)||(a===to&&b===from));
  const [,,wall,loss=.22,hz=850]=edge??[];
@@ -122,7 +125,16 @@ function outdoorRain(item,listener,opened,wallMaterials,rain,path){
  // The rain falls across the whole yard. Indoors its clearest entrance is a nearby opening.
  const distance=Math.hypot(listener.x-windowPoint.x,listener.z-windowPoint.z);
  let exposure=1,cutoff=14500,pan=0;
- if(isApartment){
+ if(isGarden){
+  if(listener.room==='gallery'||listener.room==='pavilion'){
+   exposure=listener.room==='gallery'?.66:.78;
+   cutoff=8200;
+  }else if(listener.room==='living'){
+   exposure=.40;cutoff=3900;
+  }else if(listener.room==='bamboo'){
+   exposure=.55;cutoff=6800;
+  }
+ }else if(isApartment){
   if(!outdoorRoom(listener.room)){
    exposure=clamp(path.transmission*.62,.040,.66);
    cutoff=clamp(path.cutoff*.83,680,7800);

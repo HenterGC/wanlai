@@ -1,5 +1,5 @@
 import {animate,canvas,changeWall,pick,canRotateOnTable,previewItem,removeItem,syncItem,highlightInteraction,lightFixtures,addFootprint} from './scene.js';
-import {catalog,connections,exteriorGlassWalls,itemCategories,layout,roomNames,walkTargets,streetPoint,restingSpots,isApartment,outdoorRoom,hasPower,isPowered} from './layout.js';
+import {catalog,connections,exteriorGlassWalls,itemCategories,layout,roomNames,walkTargets,streetPoint,restingSpots,isApartment,isGarden,isCottage,sceneId,outdoorRoom,hasPower,isPowered} from './layout.js';
 import {SoundHouse} from './audio.js';
 import {weatherProfiles} from './weather.js';
 import {createActivity,activityProfiles} from './activity.js';
@@ -20,14 +20,14 @@ try{saved=loadScene();}
 catch{warnSave('无法读取本地布置，已载入默认小屋。');}
 const items=saved?.items??new Map(layout.starting.map(item=>[item.id,{...item}]));
 const sceneSelect=$('#scene-select');
-sceneSelect.value=isApartment?'apartment':'cottage';
+sceneSelect.value=sceneId;
 document.title='万籁 · '+layout.name;
 $('.stage').dataset.scene=sceneSelect.value;
 $('.stage').setAttribute('aria-label',layout.name+'场景');
 sceneSelect.onchange=()=>{
  if(saveTimer||hasSave&&state.timeRunning)saveNow();
  const url=new URL(location.href);
- if(sceneSelect.value==='apartment')url.searchParams.set('scene','apartment');else url.searchParams.delete('scene');
+ if(sceneSelect.value==='cottage')url.searchParams.delete('scene');else url.searchParams.set('scene',sceneSelect.value);
  location.assign(url);
 };
 const walker=createWalker(walkTargets[layout.spawn]),street=createStreetLife(),skyLife=createSkyLife(),neighborhood=createNeighborhoodLife();
@@ -36,7 +36,7 @@ const streetTraffic=Object.fromEntries(Object.entries({cat:.80,dog:.75,carPass:2
  [kind,{id:'street-'+kind,kind,room:'yard',x:0,y:0,z:8,volume,presence:0,ambient:true}]));
 const skyBird={id:'sky-bird',kind:'bird',room:'yard',x:0,y:4,z:-2,volume:.72,presence:0,ambient:true};
 const skyPlane={id:'sky-plane',kind:'plane',room:'yard',x:0,y:7,z:-7,volume:1.4,presence:0,ambient:true};
-for(const item of [streetWalker,skyBird,skyPlane,...Object.values(streetTraffic)])items.set(item.id,item);
+if(!isGarden)for(const item of [streetWalker,skyBird,skyPlane,...Object.values(streetTraffic)])items.set(item.id,item);
 let seatIntent=null,rest=null;
 const state={
  wallMaterials:new Map(),listener:walker.pose,passer:null,traffic:null,flight:null,snowCover:0,lightOverrides:new Map(),
@@ -142,6 +142,7 @@ scopeSelect.onchange=()=>{wallScope=scopeSelect.value;renderWalls();};
 renderWalls();
 function syncGlassRain(){
  const windowTrack=items.get('windowRain');
+ if(!windowTrack)return;
  const wallCount=Object.keys(exteriorGlassWalls).filter(id=>state.wallMaterials.get(id)==='glass').length;
  for(const wall of layout.walls){
   const room=exteriorGlassWalls[wall.id];
@@ -508,7 +509,7 @@ const allLights=button('',()=>{
 });
 lightButtons.append(allLights);
 for(const room of Object.keys(roomNames)){
- const el=button(room==='yard'&&!isApartment?'室外':roomNames[room],()=>{
+ const el=button(room==='yard'&&isCottage?'室外':roomNames[room],()=>{
   switchGroup(room,!groupOn(room));renderLights();saveNow();
  });
  el.dataset.light=room;lightButtons.append(el);
@@ -649,6 +650,7 @@ animate(()=>state,id=>audio.hit(id,.88),(dt,now)=>{
  }
  if(label!==lastLabel){lastLabel=label;renderListener();renderWalls();}
  $('#position').classList.toggle('walking',walker.pose.moving);
+ if(!isGarden){
  const dogEnabled=state.weather!=='storm';
  state.passer=street(dt,point=>{
   Object.assign(streetWalker,point);audio.update(state);
@@ -681,6 +683,7 @@ animate(()=>state,id=>audio.hit(id,.88),(dt,now)=>{
  });
  if(state.flight)Object.assign(state.flight.kind==='bird'?skyBird:skyPlane,state.flight);
  else {skyBird.presence=0;skyPlane.presence=0;}
+ }
  if(((moved||state.passer||state.flight||state.traffic||Math.abs(nextSnow-state.snowCover)>.005)&&now-lastSound>.064)||(wasMoving&&!moved)||(previousTraffic&&!state.traffic)){
   lastSound=now;audio.update(state);
  }

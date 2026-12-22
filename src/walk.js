@@ -1,11 +1,12 @@
 import {weatherProfiles} from './weather.js';
 import {apartmentFurniture} from './apartment-layout.js';
-import {bedroomBed,isApartment,layout,passages} from './layout.js';
+import {gardenObstacles,inPond} from './garden-layout.js';
+import {bedroomBed,isApartment,isGarden,layout,passages} from './layout.js';
 
 const spacing=.20, body=.145;
 const roomAt=(x,z)=>layout.rooms.find(r=>Math.abs(x-r.x)<=r.w/2&&Math.abs(z-r.z)<=r.d/2)?.id;
 const inside=(x,z,r)=>Math.abs(x-r.x)<r.w/2&&Math.abs(z-r.z)<r.d/2;
-const furniture=[...layout.tables,...(isApartment?apartmentFurniture:[
+const furniture=[...layout.tables,...(isGarden?gardenObstacles:isApartment?apartmentFurniture:[
  {x:-2.77,z:-1.47,w:2.40,d:.91},
  {x:-4.28,z:-3.78,w:.48,d:.51},
  {x:-.78,z:-4.40,w:.77,d:.38},
@@ -27,7 +28,11 @@ function boundary(x,z,r){
 }
 export function walkable(x,z,items=[]){
  if(Math.abs(x)>20||Math.abs(z)>20)return false;
- if(layout.rooms.some(room=>boundary(x,z,room))){
+ if(isGarden){
+  if(Math.abs(x)>6.44||z< -5.6||z>7.1||inPond(x,z))return false;
+  if(!roomAt(x,z)&&[[-.09,0],[.09,0],[0,-.09],[0,.09]].some(([dx,dz])=>inPond(x+dx,z+dz)))return false;
+ }
+ if(!isGarden&&layout.rooms.some(room=>boundary(x,z,room))){
   const gap=passages.some(p=>p.axis==='z'?Math.abs(z-p.z)<.25&&Math.abs(x-p.x)<p.width/2-body:
    Math.abs(x-p.x)<.25&&Math.abs(z-p.z)<p.width/2-body);
   const gate=!isApartment&&Math.abs(x+2.02)<.43&&Math.abs(z-4.10)<.29;
@@ -45,6 +50,12 @@ export function walkable(x,z,items=[]){
 }
 export function groundAt(x,z){
  const room=roomAt(x,z);
+ if(isGarden){
+  const def=layout.rooms.find(r=>r.id===room);
+  const area=layout.outdoorAreas.find(r=>inside(x,z,r));
+  return {x,z,y:0,room:room??'yard',placeName:room?null:area?.name,
+   surface:def?.surface??'stone',sheltered:['gallery','pavilion','living'].includes(room)};
+ }
  if(isApartment){
   const stairs=layout.stairs;
   if(x>=stairs.left&&x<stairs.right&&Math.abs(z-stairs.z)<stairs.width/2)
@@ -70,7 +81,7 @@ export function groundAt(x,z){
  return {x,z,y,room:'yard',placeName:area?.name??(onStreet?'街边':'屋外空地'),surface:onStreet?(asphalt?'asphalt':'stone'):area?.surface??(onPaver?'stone':'grass'),snowFactor:onStreet?.28:onPaver?.48:1};
 }
 function visible(a,b,items){
- const count=Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/.071);
+ const count=Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/(isGarden?.008:.071));
  for(let i=1;i<=count;i++){
   const p=i/count;
   if(!walkable(a.x+(b.x-a.x)*p,a.z+(b.z-a.z)*p,items))return false;

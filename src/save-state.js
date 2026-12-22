@@ -1,14 +1,14 @@
-import {catalog,isApartment,itemCategories,layout,roomNames} from './layout.js';
+import {catalog,isApartment,isGarden,itemCategories,layout,roomNames} from './layout.js';
 import {weatherProfiles} from './weather.js';
 import {speeds} from './time.js';
 
-const key=isApartment?'wanlai:hall-apartment:scene:v1':'wanlai:rain-cottage:scene:v1';
+const key=isGarden?'wanlai:suzhou-garden:scene:v1':isApartment?'wanlai:hall-apartment:scene:v1':'wanlai:rain-cottage:scene:v1';
 const initialItems=new Map(layout.starting.map(item=>[item.id,item]));
 const addable=new Set(itemCategories.flatMap(category=>category.items));
 const roomIds=Object.keys(roomNames);
 const wallIds=new Set(layout.walls.map(wall=>wall.id));
 const materialNames=new Set(['brick','wood','glass']);
-const essential=['rain','air','thunder','windowRain'];
+const essential=['rain','air','thunder','windowRain'].filter(id=>initialItems.has(id));
 const numberIn=(value,min,max)=>typeof value==='number'&&value>=min&&value<=max;
 const shortText=value=>typeof value==='string'&&value.length<=40?value:null;
 

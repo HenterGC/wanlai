@@ -1,14 +1,16 @@
 import * as T from '../vendor/three.module.min.js';
-import {layout,catalog,roomNames,streetPoint,restingSpots,bedroomBed,isApartment,outdoorRoom,hasPower,isPowered} from './layout.js';
+import {layout,catalog,roomNames,streetPoint,restingSpots,bedroomBed,isApartment,isGarden,isCottage,outdoorRoom,hasPower,isPowered} from './layout.js';
 import {weatherProfiles} from './weather.js';
 import {lightingAt} from './time.js';
 import {groundAt} from './walk.js';
+import {furnishGarden} from './garden-scene.js';
+import {inPond} from './garden-layout.js';
 import {furnishApartment} from './apartment-scene.js';
 const world=new T.Scene();
 world.fog=new T.FogExp2(0x526775,0);
 const camera=new T.OrthographicCamera();
-camera.position.set(...(isApartment?[-7.5,14,22]:[10,11,15]));
-camera.lookAt(...(isApartment?[.45,.64,2.25]:[-.27,.65,-.26]));
+camera.position.set(...(isGarden?[8,15,22]:isApartment?[-7.5,14,22]:[10,11,15]));
+camera.lookAt(...(isGarden?[0,.42,.23]:isApartment?[.45,.64,2.25]:[-.27,.65,-.26]));
 const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
 const host=document.querySelector('#scene');
 host.append(renderer.domElement);
@@ -153,7 +155,7 @@ const openGround=layout.outdoorGround;
 const largeGround=box(world,openGround.x,openGround.y-.104,openGround.z,openGround.w,.208,openGround.d,groundMaterial,false);
 largeGround.receiveShadow=true;
 largeGround.userData={surface:'floor',room:openGround.room,area:openGround.id,baseY:openGround.y,placeName:openGround.name};
-targets.push(largeGround);
+if(!isGarden)targets.push(largeGround);
 function terrazzoTexture(){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
  const ctx=canvas.getContext('2d');ctx.fillStyle='#c1bc9f';ctx.fillRect(0,0,128,128);
@@ -222,7 +224,15 @@ for(const def of layout.walls){
  function panel(x,y,w,h){
   panels.push({o:box(root,x,y,0,w,h,.17,color),w,h});
  }
- if(isApartment&&def.door){
+ if(isGarden&&id==='entry-screen'){
+  panel(0,.37,length,.74);
+  panel(0,1.57,length,.26);
+  for(const side of [-1,1])panel(side*.90,1.10,.78,.72);
+  box(root,0,1.74,0,length+.10,.08,.25,0x3a4658);
+ }else if(isGarden){
+  panel(0,h/2,length,h);
+  box(root,0,h+.035,0,length+.08,.075,.24,0x3a4658);
+ }else if(isApartment&&def.door){
   const {at,width,leaf}=def.door,low=at-width/2,high=at+width/2;
   for(const [a,b] of [[-length/2,low],[high,length/2]]){
    panel((a+b)/2,h/2,b-a,h);
@@ -484,7 +494,7 @@ function furniture(){
  cylinder(world,2.75,.79,-1.35,.22,.14,.1,0x9c674f,10);
  for(let i=0;i<5;i++)gem(world,2.75+Math.cos(i*1.3)*.123,.88,-1.35+Math.sin(i*1.3)*.12,.086,i===2?0xf0bd63:0xe29440,1);
 }
-if(!isApartment){
+if(isCottage){
 furniture();
 glow(world,-2.82,1.37,-1.88,0xffaa68,2.95,2.57,.085,'living','living-floor');
 glow(world,1.97,1.46,2.50,0xffb579,3.8,2.81,.095,'bed','bedside');
@@ -505,7 +515,7 @@ function lantern(x,y,z,zone='yard'){
 }
 
 const crowns=[];
-if(!isApartment){
+if(isCottage){
 lantern(-4.46,1.13,.152);
 lantern(.16,1.39,.14,'bed');
 box(world,-4.995,.26,2.16,.17,.58,4.04,0x496074);
@@ -639,16 +649,17 @@ for(const land of layout.outdoorAreas){
  const {id,name,room,x,z,w,d,y}=land;
  const root=group(world,x,y,z);root.userData={surface:'floor',room,area:id,baseY:y,placeName:name};targets.push(root);
  const edgeColor={path:0x415748,garden:0x384f43,grove:0x344c43}[id]??0x3d5748;
- const floorColor={path:0x4d6252,garden:0x526550,grove:0x3b554b,court:0x77736b,entry:0x706f67,sidepark:0x53684f}[id]??(id==='verge'?0x54704e:0x43604c);
+ const floorColor=isGarden?0x75767a:{path:0x4d6252,garden:0x526550,grove:0x3b554b,court:0x77736b,entry:0x706f67,sidepark:0x53684f}[id]??(id==='verge'?0x54704e:0x43604c);
  box(root,0,-.07,0,w,.13,d,edgeColor,false).receiveShadow=true;
  const rows=Math.ceil(d/.47),cols=Math.ceil(w/.55);
+ const gardenTile=isGarden?material(floorColor,0,.78):null;
  for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){
   const c=new T.Color(floorColor).multiplyScalar(.83+random()*.27);
-  const tile=new T.MeshStandardMaterial({color:c,map:land.surface==='stone'?null:lawnMap,roughness:.94});
-  outsideTiles.push([tile,c]);
+  const tile=gardenTile??new T.MeshStandardMaterial({color:c,map:land.surface==='stone'?null:lawnMap,roughness:.94});
+  if(!gardenTile)outsideTiles.push([tile,c]);
   box(root,(j+.5)/cols*w-w*.5,-.008,(i+.5)/rows*d-d*.5,w/cols-.017,.015,d/rows-.017,tile,false).receiveShadow=true;
  }
- if(isApartment)continue;
+ if(!isCottage)continue;
  if(id==='path'){
   for(let i=0;i<5;i++){
    const px=.51-i*.12,pz=-1.15+i*.52;
@@ -694,7 +705,7 @@ for(const land of layout.outdoorAreas){
   }
  }
 }
-if(!isApartment){
+if(isCottage){
 const entryChair=group(world,restingSpots.chair.x,-.39,restingSpots.chair.z);
 entryChair.rotation.y=restingSpots.chair.angle;
 entryChair.userData={rest:'chair'};targets.push(entryChair);
@@ -720,12 +731,16 @@ if(isApartment){
  const slope=box(world,(stairs.left+stairs.right)/2,stairs.bottom/2,stairs.z,stairs.right-stairs.left,.02,stairs.width,new T.MeshBasicMaterial({visible:false}),false);
  slope.rotation.z=Math.atan2(-stairs.bottom,stairs.right-stairs.left);slope.userData={room:'yard'};targets.push(slope);
 }
+const updateGarden=isGarden?furnishGarden({
+ T,layout,world,group,box,cylinder,beam,gem,mesh,material,targets,lantern,lowTree,gardenPlant,
+}):null;
 // The street and neighboring roofs establish context without obstructing the cutaway.
 const streetColor=new T.Color(0x344153);
 const asphalt=new T.MeshStandardMaterial({color:streetColor,roughness:.94});
 const kerb=material(0x66727b,0,.88),streetReflections=[];
 const streetGlowMap=puddleTexture();
 const streetY=openGround.y,streetLength=layout.street?.length??24;
+if(!isGarden){
 const road=box(world,0,streetY+.007,8.65,streetLength,.022,2.9,asphalt,false);
 road.receiveShadow=true;streetTargets.push(road);
 for(const edge of [7.19,10.11]){
@@ -762,6 +777,7 @@ for(const [x,z,w,d] of [[-8.5,8.2,.82,.30],[-4.8,9.45,1.18,.34],[-1.14,8.35,1.2,
  puddle.rotation.x=-Math.PI/2;puddle.rotation.z=.14;
  streetReflections.push({material,lamp:false});
 }
+}
 function distantHouse(x,z,w,d,h,roofColor,wallColor){
  const base=group(world,x,layout.outdoorGround.y+.034,z);
  const half=w/2,rise=.72;
@@ -795,7 +811,7 @@ if(isApartment){
  distantHouse(-5.87,-7.4,3.1,2.6,1.87,0x455267,0x72787a);
  distantHouse(3.88,-7.8,3.14,2.45,2.38,0x515467,0x7d7776);
  distantHouse(10.17,-4.99,3.22,2.27,2.33,0x49596b,0x7b7c7e);
-}else{
+}else if(isCottage){
  distantHouse(-6.63,-7.85,2.45,1.95,1.95,0x3e4c62,0x6f737a);
 distantHouse(-2.08,-9.22,2.60,1.81,1.71,0x5c4d5a,0x777476);
 distantHouse(3.78,-8.48,2.80,2.15,1.90,0x424f62,0x727c78);
@@ -1309,7 +1325,7 @@ export function removeItem(id){
  models.delete(id);lightFixtures.delete('item-light-'+id);
 }
 // Reflections are split across paving joints. Their opacity follows the wetness of the courtyard.
-const puddleSites=isApartment?[
+const puddleSites=isGarden?[]:isApartment?[
  [8.29,1.4,.75,.32,0xd2a479],[10.78,2.96,1.15,.42,0x8da9c9],[10.83,1.24,.68,.34,0x859ebc],
  [-6.32,4.51,.77,.29,0xacaa94],[-3.8,4.04,1.29,.34,0xc6ac8b],[.75,4.31,1.24,.37,0xc6aa82],
  [5.18,4.36,.91,.41,0x8fabc2],[1.88,6.12,1.06,.31,0xb29d88],
@@ -1364,11 +1380,17 @@ function rainfall(count,site,opacity){
   attr.needsUpdate=true;
  };
 }
-const yardRain=rainfall(116,()=>isApartment?
+const yardRain=rainfall(116,()=>isGarden?
+ ({x:-2.50+random()*4.75,z:-2.70+random()*5.05,y:-.08}):isApartment?
  ({x:7.25+random()*4.84,z:.08+random()*4.09,y:.019}):
  ({x:-4.95+random()*3.84,z:.12+random()*3.88,y:.014}),.39);
 const outsideRain=rainfall(320,()=>{
  const side=random();
+ if(isGarden){
+  const x=side<.55?3.15+random()*2.60:-5.8+random()*11.6;
+  const z=side<.55?-3+random()*7.4:3.35+random()*3.7;
+  return {x,z,y:.02};
+ }
  if(isApartment){
   const x=side<.70?-13+random()*25:side<.84?-13+random()*4.6:8+random()*5;
   const z=side<.70?4.28+random()*5.72:-7+random()*10.7;
@@ -1387,6 +1409,10 @@ const flakeMaterial=new T.PointsMaterial({color:0xe2eff8,size:2.05,sizeAttenuati
 const flakes=new T.Points(flakeGeometry,flakeMaterial);flakes.frustumCulled=false;world.add(flakes);
 const flakeSeeds=Array.from({length:flakeCount},()=>{
  const band=random();
+ if(isGarden){
+  const x=-5.75+random()*11.5,z=-5.55+random()*12.6;
+  return {x,z,y:inPond(x,z)?-.09:0,phase:random(),speed:.13+random()*.23,drift:random()*6.28};
+ }
  if(isApartment){
   const onBalcony=band<.29,x=onBalcony?7.26+random()*4.53:-12.8+random()*25.1;
   const z=onBalcony?.10+random()*3.97:4.32+random()*6.1;
@@ -1421,7 +1447,7 @@ function softSurface(){
  ctx.fillStyle=fade;ctx.fillRect(0,0,64,64);return new T.CanvasTexture(image);
 }
 const softMap=softSurface();flakeMaterial.map=softMap;
-for(const [x,z,w,d,turn,alpha] of (isApartment?[]:[
+for(const [x,z,w,d,turn,alpha] of (!isCottage?[]:[
  [2.53,2.41,2.24,2.66,Math.PI*.39,.57],[-2.76,-1.48,2.69,1.25,0,.50],
  [1.95,-4.05,3.87,1.18,0,.45],[3.37,.49,1.47,.81,0,.43],
 ])){
@@ -1430,7 +1456,7 @@ for(const [x,z,w,d,turn,alpha] of (isApartment?[]:[
  }),x,.012,z,false);
  shadow.rotation.x=-Math.PI/2;shadow.rotation.z=turn;
 }
-const snowBorders=isApartment?[]:[
+const snowBorders=!isCottage?[]:[
  [-3.88,3.91,.93,.28,.016],[-2.62,4.37,.62,.39,-.371],[-1.54,4.51,.62,.57,-.372],
  [-4.10,5.27,1.33,.67,-.366],[-3.93,6.39,1.32,.41,-.366],
  [-6.69,1.97,.52,2.55,-.382],[6.10,2.23,.55,2.91,-.342],
@@ -1450,7 +1476,7 @@ const freshSnowMaterial=new T.MeshStandardMaterial({
  transparent:true,opacity:0,depthWrite:false,
 });
 const freshSnow=new T.Group();world.add(freshSnow);
-for(const [x,y,z,w,d,turn] of (isApartment?[]:[
+for(const [x,y,z,w,d,turn] of (!isCottage?[]:[
  [-4.19,-.376,5.21,1.16,.48,.12],[-4.55,-.377,6.00,1.08,.38,.33],
  [-.57,-.370,5.98,.65,.51,-.12],[.68,-.454,6.24,1.42,.48,.07],
  [1.58,-.451,5.85,1.11,.56,.57],[3.52,-.452,6.50,1.26,.33,.12],
@@ -1472,7 +1498,7 @@ for(const [x,y,z,w,d,turn] of (isApartment?[]:[
 function resize(){
  const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;
  const aspect=w/h;
- const viewHeight=isApartment?Math.max(15.0,25.5/aspect):Math.max(12.1,17.0/aspect);
+ const viewHeight=isGarden?Math.max(14.0,16.7/aspect):isApartment?Math.max(15.0,25.5/aspect):Math.max(12.1,17.0/aspect);
  camera.left=-viewHeight*aspect/2;camera.right=-camera.left;
  camera.top=viewHeight/2;camera.bottom=-camera.top;camera.near=.1;camera.far=60;
  camera.updateProjectionMatrix();renderer.setSize(w,h);
@@ -1620,6 +1646,7 @@ export function pick(event,placement,kind,angle=0){
   const def=d.area===openGround.id?openGround:d.area?layout.outdoorAreas.find(r=>r.id===d.area):layout.rooms.find(r=>r.id===d.room);
   const x=T.MathUtils.clamp(hit.point.x,def.x-def.w/2+.12,def.x+def.w/2-.12);
   const z=T.MathUtils.clamp(hit.point.z,def.z-def.d/2+.12,def.z+def.d/2-.12);
+  if(isGarden&&inPond(x,z))return {invalid:'水面上不能摆放物品。'};
   if(kind==='bucket'&&d.room===layout.drip.room&&!d.area&&Math.hypot(x-layout.drip.x,z-layout.drip.z)<.58)
    return {...layout.drip,y:0,area:null,placeName:null};
   if(d.area===openGround.id&&!isOpenSpace(x,z,0))continue;
@@ -1663,7 +1690,7 @@ for(const room of layout.rooms){
  const label=badge(roomNames[room.id],'room-tag',()=>canvas.dispatchEvent(new CustomEvent('listen-room',{detail:room.id})));
  label.dataset.room=room.id;labels.set(room.id,label);
 }
-const outsideLabels=[...layout.outdoorAreas,streetPoint].map(area=>({
+const outsideLabels=(isGarden?layout.outdoorAreas.filter(area=>['entry','east','lane'].includes(area.id)):[...layout.outdoorAreas,streetPoint]).map(area=>({
  area,el:badge(area.name,'room-tag outdoor-tag',()=>canvas.dispatchEvent(new CustomEvent('listen-room',{detail:area.id}))),
 }));
 const hitLabel=badge('屋檐滴水','drip-tag',()=>canvas.dispatchEvent(new CustomEvent('place-drip')));
@@ -1749,7 +1776,7 @@ export function animate(getState,onHit,onActivity,onMove){
   }
   puddles.forEach((m,i)=>{m.opacity=wetness*((i===0||i===4||i===5)?.58*T.MathUtils.lerp(.24,1,warmth):.35);});
   crowns.forEach((m,i)=>{m.rotation.z=Math.sin(clock*1.35+i*.52)*(.012+profile.wind*.051);});
-  yardRain(clock,rainAmount);outsideRain(clock,rainAmount);
+  yardRain(clock,rainAmount);outsideRain(clock,rainAmount);updateGarden?.(clock,rainAmount);
   for(const [o,side] of hinges)o.rotation.y=T.MathUtils.lerp(o.rotation.y,opened?-side*1.19:0,mix);
   const taps=state.items.get('windowRain')?.activity;
   const glassBurst=taps&&clock-taps.at<taps.duration;
@@ -1836,13 +1863,13 @@ export function animate(getState,onHit,onActivity,onMove){
   for(const def of layout.rooms){
    const label=labels.get(def.id);
    label.classList.toggle('current',listener.room===def.id&&!listener.placeName);
-   const offset=isApartment?{bed:[.95,-.83],living:[.32,-.86],kitchen:[-.73,-.86],hall:[-3,.73],balcony:[.98,.55]}[def.id]:
+   const offset=isGarden?[0,0]:isApartment?{bed:[.95,-.83],living:[.32,-.86],kitchen:[-.73,-.86],hall:[-3,.73],balcony:[.98,.55]}[def.id]:
     {bed:[-.54,.85],living:[.96,-.93],kitchen:[.48,-.19],yard:[-.83,.77]}[def.id];
    positionBadge(label,def.x+offset[0],.05,def.z+offset[1]);
   }
   for(const {area,el} of outsideLabels){
    el.classList.toggle('current',listener.placeName===area.name);
-   positionBadge(el,area.x,area.y+.035,area.z+(isApartment?0:area.id==='grove'?.61:area.id==='garden'?-.63:area.id==='street'?-.23:area.id==='verge'||area.id==='sideyard'?0:.75));
+   positionBadge(el,area.x,area.y+.035,area.z+((isApartment||isGarden)?0:area.id==='grove'?.61:area.id==='garden'?-.63:area.id==='street'?-.23:area.id==='verge'||area.id==='sideyard'?0:.75));
   }
   const item=state.items.get(selected);
   placedLabel.hidden=!item||detached.has(item.kind);
