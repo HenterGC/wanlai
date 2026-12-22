@@ -1,4 +1,3 @@
-import {layout} from './layout.js';
 // 原创临时合成试听音。项目录音可放到 audio/，见 README。
 export const recordings={
  tv:'audio/tv-culture.mp3',pan:null,chime:null,rain:null,radio:null,fan:null,clock:null,bucket:null,air:null,
@@ -318,26 +317,28 @@ function barkFallback(ctx){
   }
  });
 }
-function streetVehicle(ctx,kind){
- const car=kind==='carPass',van=kind==='vanPass',scooter=kind==='scooterPass',motor=car||van||scooter;
- const duration=(car?6.5:van?7.6:scooter?8.2:9)*((layout.street?.trafficDistance??22)/22);
- const rhythm=car?63:van?50:93;
- return render(ctx,duration,car?2183:van?4269:scooter?5381:8713,(out,sr,random)=>{
-  const a=coefficient(motor?135:460,sr),b=coefficient(motor?2100:3450,sr);
-  let low=0,mid=0,engine=0,ticks=0;
+const vehicleTones={carPass:[2183,65],vanPass:[4269,52],scooterPass:[5381,98],bikePass:[8713,23]};
+function streetVehicle(ctx,kind,idle=false){
+ const [seed,pitch]=vehicleTones[kind],motor=kind!=='bikePass';
+ return render(ctx,idle?4:6,seed+(idle?710:0),(out,sr,random)=>{
+  const a=coefficient(motor?135:460,sr),b=coefficient(motor?2150:3450,sr);
+  let low=0,mid=0;
   for(let i=0;i<out.length;i++){
-   const t=i/sr,phase=t/duration,n=random()*2-1;
+   const t=i/sr,n=random()*2-1;
    low+=a*(n-low);mid+=b*(n-mid);
-   engine+=TAU*(motor?rhythm-15*phase:19-3*phase)/sr;
-   ticks+=TAU*(26-6*phase)/sr;
-   const level=Math.min(1,t*2.8,(duration-t)*2);
-   out[i]=level*(motor?.15*low+.082*(mid-low)+.041*Math.sin(engine)+.021*Math.sin(engine*(scooter?3:2)):
-    .034*mid+.075*(mid-low)*(.20+.80*Math.max(0,Math.sin(ticks))**10));
+   const phase=TAU*pitch*t+.35*sine(.5,t);
+   if(idle){
+    out[i]=motor?(.047*Math.sin(phase*.81)+.033*Math.sin(phase*1.62)+.013*Math.sin(phase*2.43)+.048*low):0;
+   }else if(motor){
+    out[i]=.13*low+.069*(mid-low)+.043*Math.sin(phase)+.023*Math.sin(phase*(kind==='scooterPass'?3:2));
+   }else{
+    const ticks=TAU*29*t;
+    out[i]=.036*mid+.083*(mid-low)*(.22+.78*Math.max(0,Math.sin(ticks))**10);
+   }
   }
-  if(!motor)addEvent(out,sr,duration*.44,.60,t=>(1-Math.exp(-t*1500))*Math.exp(-t*9)*
-   (.049*sine(1134,t)+.026*sine(1806,t)));
- });
+ },{loop:true});
 }
+export const vehicleIdle=(ctx,kind)=>streetVehicle(ctx,kind,true);
 function appliance(ctx,kind){
  const duration=kind==='fountain'?19:12;
  return render(ctx,duration,{kettle:501,fridge:402,fountain:1937}[kind],(out,sr,random)=>{

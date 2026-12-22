@@ -1023,13 +1023,17 @@ function createBird(g){
 }
 function createBicycle(g){
  const blue=0x547f80;
+ const wheels=[];
  for(const z of [-.36,.37]){
-  const wheel=mesh(g,new T.TorusGeometry(.272,.028,6,20),ink,0,.284,z);wheel.rotation.y=Math.PI/2;
+  const hub=group(g,0,.284,z);
+  const wheel=mesh(hub,new T.TorusGeometry(.272,.028,6,20),ink,0,0,0);wheel.rotation.y=Math.PI/2;
   for(let i=0;i<8;i++){
    const rad=i*Math.PI/4;
-   beam(g,[0,.284,z],[0,.284+Math.sin(rad)*.243,z+Math.cos(rad)*.243],.007,0xa39b8a);
+   beam(hub,[0,0,0],[0,Math.sin(rad)*.243,Math.cos(rad)*.243],.007,0xa39b8a);
   }
+  wheels.push(hub);
  }
+ g.userData.bikeWheels=wheels;
  for(const [a,b] of [
   [[0,.29,-.36],[0,.58,-.13]],[[0,.29,-.36],[0,.35,.08]],
   [[0,.58,-.13],[0,.35,.08]],[[0,.58,-.13],[0,.62,.26]],
@@ -1081,10 +1085,13 @@ for(const kind of ['cat','dog','bikePass','carPass','scooterPass','vanPass']){
   const wheel=cylinder(model,x,.155,z,.156,.156,.078,ink,12);
   wheel.rotation.z=Math.PI/2;
  }
+ model.userData.brakeLights=[];
  for(const x of [-.28,.28]){
   const light=luminous(0xffe3af,1.42);
   box(model,x,.26,depth/2+.02,.16,.076,.025,light,false);
-  box(model,x,.26,-depth/2-.02,.14,.057,.025,luminous(0xf57765,.80),false);
+  const brake=luminous(0xf57765,.80);
+  box(model,x,.26,-depth/2-.02,.14,.057,.025,brake,false);
+  model.userData.brakeLights.push(brake);
  }
 }
 function syncNeighborhood(pose){
@@ -1099,7 +1106,11 @@ function syncNeighborhood(pose){
   if(actor.tail)actor.tail.rotation.y=trot*.24;
  }
  const rider=model.userData.rider?.userData.actor;
- if(rider)rider.legs.forEach((leg,i)=>{leg.rotation.x=model.userData.pedals?.10+Math.sin(pose.age*9+i*Math.PI)*.67:-.44;});
+ if(rider)rider.legs.forEach((leg,i)=>{
+  leg.rotation.x=model.userData.pedals?.10+Math.sin(pose.distance*3.8+i*Math.PI)*.67:-.44;
+ });
+ for(const wheel of model.userData.bikeWheels??[])wheel.rotation.x=pose.distance/.272;
+ for(const light of model.userData.brakeLights??[])light.emissiveIntensity=pose.braking?2.5:.80;
 }
 function isOpenSpace(x,z,padding=.20){
  if(Math.abs(x-openGround.x)>openGround.w/2-.16||Math.abs(z-openGround.z)>openGround.d/2-.16)return false;
@@ -1540,7 +1551,22 @@ const hookHints=layout.hooks.map(hook=>{
  return {hook,mark};
 });
 const tableMargins={turntable:[.24,.19],kettle:[.14,.13],fountain:[.20,.20],keyboard:[.23,.09],tv:[.37,.13],pan:[.21,.17],lamp:[.105,.105],radio:[.12,.10],speaker:[.13,.12],plant:[.12,.12]};
-export function pick(event,placement,kind){
+function tableFootprint(kind,angle){
+ const [width,depth]=tableMargins[kind];
+ const cos=Math.abs(Math.cos(angle)),sin=Math.abs(Math.sin(angle));
+ return [width*cos+depth*sin,width*sin+depth*cos];
+}
+export function canRotateOnTable(item,angle){
+ if(!Object.hasOwn(tableMargins,item.kind))return true;
+ const support=tabletopTargets.map(target=>target.userData.support).find(surface=>
+  surface.room===item.room&&Math.abs(surface.y-item.y)<.015&&
+  Math.abs(item.x-surface.x)<=surface.w/2&&Math.abs(item.z-surface.z)<=surface.d/2);
+ if(!support)return true;
+ const [edgeX,edgeZ]=tableFootprint(item.kind,angle);
+ return Math.abs(item.x-support.x)+edgeX<=support.w/2+1e-6&&
+  Math.abs(item.z-support.z)+edgeZ<=support.d/2+1e-6;
+}
+export function pick(event,placement,kind,angle=0){
  const surface=placement?catalog[kind].surface:null;
  if(surface==='hang'){
   const rect=canvas.getBoundingClientRect();
@@ -1554,7 +1580,7 @@ export function pick(event,placement,kind){
  }
  caster.setFromCamera(screenPoint(event),camera);
  if(surface==='table'||surface==='floorOrTable'){
-  const [edgeX,edgeZ]=tableMargins[kind];
+  const [edgeX,edgeZ]=tableFootprint(kind,angle);
   const fits=d=>d.w>=edgeX*2&&d.d>=edgeZ*2;
   const tableHits=caster.intersectObjects(tabletopTargets,false);
   const direct=tableHits.find(({object})=>fits(object.userData.support));

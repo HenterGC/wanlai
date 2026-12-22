@@ -1,6 +1,6 @@
 import {programForWeather,tvPrograms} from './program.js';
 import {acoustics,listenerSpaces,roomAcoustics,roomImpulse} from './acoustics.js';
-import {recordings,oneShots,rainTextures,synthesize,walkingStep} from './sounds.js';
+import {recordings,oneShots,rainTextures,synthesize,vehicleIdle,walkingStep} from './sounds.js';
 import {activityProfiles} from './activity.js';
 import {catalog} from './layout.js';
 const respondsToRain=kind=>kind==='rain'||kind==='windowRain';
@@ -94,22 +94,32 @@ export class SoundHouse{
   let buffer=this.programMixes.get(key);
   const sr=this.ctx.sampleRate;
   if(!buffer){
-   const clips=options.map(program=>{
+   const clips=options.flatMap(program=>{
     const source=this.readyPrograms.get(program.path);
-    const [start,seconds]=program.segments.at(-1);
-    const length=Math.min(source.length,Math.round((start+seconds)*sr));
-    return {source,length};
+    return program.segments.map(([start,seconds])=>{
+     const first=Math.min(source.length,Math.round(start*sr));
+     const end=Math.min(source.length,Math.round((start+seconds)*sr));
+     return {source,first,length:end-first};
+    }).filter(clip=>clip.length>0);
    });
    buffer=this.ctx.createBuffer(1,clips.reduce((sum,clip)=>sum+clip.length,0),sr);
    const out=buffer.getChannelData(0);
    let offset=0;
-   for(const {source,length} of clips){
+   for(const {source,first,length} of clips){
     const left=source.getChannelData(0),right=source.numberOfChannels>1?source.getChannelData(1):left;
-    const edge=Math.max(1,Math.min(Math.round(sr*.018),Math.floor(length/2)));
+    const edge=Math.max(1,Math.min(Math.round(sr*.012),Math.floor(length/2)));
+    const samples=out.subarray(offset,offset+length);
+    let power=0,peak=0;
     for(let i=0;i<length;i++){
      const envelope=Math.min(1,i/edge,(length-1-i)/edge);
-     out[offset+i]=(left[i]+right[i])*.5*envelope;
+     const sample=(left[first+i]+right[first+i])*.5*envelope;
+     samples[i]=sample;
+     power+=sample*sample;
+     peak=Math.max(peak,Math.abs(sample));
     }
+    // Match clip levels without over-amplifying quiet news recordings.
+    const gain=Math.min(.94/Math.max(peak,1e-6),1.35,Math.max(.55,.105/Math.sqrt(power/length)));
+    for(let i=0;i<length;i++)samples[i]*=gain;
     offset+=length;
    }
    this.programMixes.set(key,buffer);
@@ -234,23 +244,41 @@ export class SoundHouse{
   return length/rate;
  }
  syncVehicle(pose){
-  const active=this.vehicle;
-  if(this.running&&pose&&active?.at===pose.at)return;
-  if(active){
-   try{active.source.stop();}catch{}
+  const ctx=this.ctx;
+  if(!ctx)return;
+  const now=ctx.currentTime;
+  if(this.vehicle&&(!this.running||this.vehicle.at!==pose?.at)){
+   for(const {source,level} of this.vehicle.layers){
+    level.gain.setTargetAtTime(0,now,.030);
+    source.stop(now+.16);
+   }
    this.vehicle=null;
   }
   if(!this.running||!pose)return;
-  const track=this.tracks.get('street-'+pose.kind);
-  if(!track||pose.age>=pose.duration)return;
-  const source=this.ctx.createBufferSource(),level=this.ctx.createGain();
-  const length=track.buffer.duration,progress=pose.age/pose.duration;
-  source.buffer=track.buffer;source.playbackRate.value=length/pose.duration;
-  level.gain.value=1.15;
-  source.connect(level).connect(track.filter);
-  source.onended=()=>{source.disconnect();level.disconnect();};
-  source.start(this.ctx.currentTime,length*progress);
-  this.vehicle={at:pose.at,source};
+  if(!this.vehicle){
+   const track=this.tracks.get('street-'+pose.kind);
+   if(!track)return;
+   const layer=(buffer)=>{
+    const source=ctx.createBufferSource(),level=ctx.createGain();
+    source.buffer=buffer;source.loop=true;level.gain.value=0;
+    source.connect(level).connect(track.filter);
+    source.onended=()=>{source.disconnect();level.disconnect();};
+    source.start(now,pose.distance%buffer.duration);
+    return {source,level};
+   };
+   const layers=[layer(track.buffer)];
+   if(pose.kind!=='bikePass'){
+    const key='idle:'+pose.kind;
+    if(!this.defaults.has(key))this.defaults.set(key,vehicleIdle(ctx,pose.kind));
+    layers.push(layer(this.defaults.get(key)));
+   }
+   this.vehicle={at:pose.at,layers};
+  }
+  const [rolling,idle]=this.vehicle.layers;
+  const speed=pose.speedRatio;
+  rolling.level.gain.setTargetAtTime(1.14*Math.min(1,speed*1.30),now,.105);
+  rolling.source.playbackRate.setTargetAtTime(.70+.36*speed,now,.14);
+  idle?.level.gain.setTargetAtTime(.59*Math.max(.07,1-speed*1.30),now,.14);
  }
  footstep(surface,passer=false,side=0,threshold=surface){
   if(!this.running)return;

@@ -1,4 +1,4 @@
-import {animate,canvas,changeWall,pick,previewItem,removeItem,syncItem,highlightInteraction,lightFixtures,addFootprint} from './scene.js';
+import {animate,canvas,changeWall,pick,canRotateOnTable,previewItem,removeItem,syncItem,highlightInteraction,lightFixtures,addFootprint} from './scene.js';
 import {catalog,connections,exteriorGlassWalls,itemCategories,layout,roomNames,walkTargets,streetPoint,restingSpots,isApartment,outdoorRoom,hasPower,isPowered} from './layout.js';
 import {SoundHouse} from './audio.js';
 import {weatherProfiles} from './weather.js';
@@ -383,7 +383,12 @@ function renderEditor(){
   row.append(button('移动',()=>startPlacement(item.kind,item.id)),
    button('旋转',()=>{
     const angle=item.angle;
-    item.angle+=Math.PI/4;syncItem(item);updateSound();replanWalk();
+    const nextAngle=angle+Math.PI/4;
+    if(!canRotateOnTable(item,nextAngle)){
+     note('旋转后会超出台面，先往里移一点。');
+     return;
+    }
+    item.angle=nextAngle;syncItem(item);updateSound();replanWalk();
     recordEdit('旋转物品',()=>{item.angle=angle;syncItem(item);});
    }),
    button('移除',()=>{
@@ -433,7 +438,7 @@ function stagePlacement(point){
 }
 function updatePreview(event){
  const placing=state.placing;
- if(placing)stagePlacement(pick(event,true,placing.kind));
+ if(placing)stagePlacement(pick(event,true,placing.kind,items.get(placing.id)?.angle??0));
 }
 function startPlacement(kind,id){
  $('#scene-notice').hidden=true;
@@ -657,11 +662,15 @@ animate(()=>state,id=>audio.hit(id,.88),(dt,now)=>{
  if(state.passer)Object.assign(streetWalker,state.passer);
  else streetWalker.presence=0;
  const previousTraffic=state.traffic;
+ const roadUsers=[walker.pose];
+ for(const item of items.values()){
+  if(item.kind==='person'&&!item.ambient)roadUsers.push(item.motionPosition?{...item,...item.motionPosition}:item);
+ }
  state.traffic=neighborhood(dt,state.weather,(pose,duration)=>{
   const track=streetTraffic[pose.kind];
   Object.assign(track,pose);audio.update(state);
-  if(!pose.kind.endsWith('Pass'))audio.hit(track.id,.92,{duration,rateSpread:0,randomStart:pose.kind==='dog'});
- });
+  audio.hit(track.id,.92,{duration,rateSpread:0,randomStart:pose.kind==='dog'});
+ },roadUsers);
  if(state.traffic)Object.assign(streetTraffic[state.traffic.kind],state.traffic);
  if(previousTraffic&&!state.traffic)streetTraffic[previousTraffic.kind].presence=0;
  audio.syncVehicle(state.traffic?.kind.endsWith('Pass')?state.traffic:null);

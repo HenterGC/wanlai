@@ -228,17 +228,38 @@ export function createSkyLife(random=Math.random){
 }
 
 const neighborhoodProfiles={
- carPass:{speed:3.65,z:8.01,y:-.455,callAt:0},
- bikePass:{speed:2.56,z:7.61,y:-.455,callAt:0},
- scooterPass:{speed:3.02,z:7.76,y:-.455,callAt:0},
- vanPass:{speed:3.03,z:8.22,y:-.455,callAt:0},
+ carPass:{speed:3.65,z:8.01,y:-.455,halfLength:.94,halfWidth:.47},
+ bikePass:{speed:2.56,z:7.61,y:-.455,halfLength:.68,halfWidth:.23},
+ scooterPass:{speed:3.02,z:7.76,y:-.455,halfLength:.62,halfWidth:.26},
+ vanPass:{speed:3.03,z:8.22,y:-.455,halfLength:1.10,halfWidth:.48},
  cat:{speed:2.19,z:6.92,y:-.437,callAt:.45},
  dog:{speed:2.65,z:6.83,y:-.437,callAt:.40},
 };
+function advanceVehicle(active,dt,lane,y,travel,obstacles){
+ const {direction,profile,cruise}=active;
+ const x=direction*(active.distance-travel/2);
+ const gap=profile.halfLength+.46;
+ let limit=Infinity;
+ for(const person of obstacles){
+  if(Math.abs(person.y-y)>.54||Math.abs(person.z-lane)>profile.halfWidth+.26)continue;
+  const ahead=(person.x-x)*direction;
+  if(ahead<-.21)continue;
+  limit=Math.min(limit,Math.max(0,ahead-gap));
+ }
+ const deceleration=3.2,acceleration=1.95;
+ const desired=Math.min(cruise,Math.sqrt(2*deceleration*limit)*.84);
+ const previous=active.speed;
+ active.speed=Math.min(previous+acceleration*dt,Math.max(previous-deceleration*dt,desired));
+ const step=Math.min(limit,(previous+active.speed)*.5*dt);
+ active.distance+=step;
+ if(step>=limit-1e-6)active.speed=0;
+ return {braking:previous-active.speed>.001||(Number.isFinite(limit)&&active.speed<.08),
+  yielding:Number.isFinite(limit)&&active.speed<.08};
+}
 export function createNeighborhoodLife(random=Math.random){
  const travel=layout.street?.trafficDistance??22;
  let clock=0,next=8+random()*8,active=null,previous;
- return (dt,weather,emit)=>{
+ return (dt,weather,emit,obstacles=[])=>{
   clock+=dt;
   if(!active&&clock>=next){
    const conditions=weatherProfiles[weather];
@@ -247,19 +268,25 @@ export function createNeighborhoodLife(random=Math.random){
     (!severe||kind==='carPass'||kind==='vanPass'));
    const kind=choices[Math.floor(random()*choices.length)];
    const profile=neighborhoodProfiles[kind];
-   const speed=profile.speed*((conditions.rain||conditions.snow||conditions.fog>.5)?.86:1);
-   active={kind,profile,speed,from:clock,direction:random()<.5?-1:1,called:false};
+   const cruise=profile.speed*((conditions.rain||conditions.snow||conditions.fog>.5)?.86:1);
+   active={kind,profile,cruise,speed:cruise,distance:0,from:clock,direction:random()<.5?-1:1,called:false};
    previous=kind;
   }
   if(!active)return null;
-  const {kind,profile,speed,from,direction}=active;
-  const age=clock-from,duration=travel/speed,progress=age/duration;
+  const {kind,profile,from,direction,cruise}=active;
+  const animal=profile.halfLength===undefined;
+  const age=clock-from;
+  const z=profile.z+(animal?Math.sin(age*2.5)*.065:direction*.20);
+  const y=profile.y+layout.outdoorGround.y+.474;
+  const motion=animal?null:advanceVehicle(active,dt,z,y,travel,obstacles);
+  if(animal)active.distance=age*cruise;
+  const progress=active.distance/travel;
   if(progress>=1){active=null;next=clock+16+random()*23;return null;}
-  const animal=kind==='cat'||kind==='dog';
-  const pose={kind,age,at:from,duration,x:direction*(progress*travel-travel/2),z:profile.z+(animal?Math.sin(age*2.5)*.065:direction*.20),
-   y:profile.y+layout.outdoorGround.y+.474,angle:direction*Math.PI/2,presence:Math.min(1,progress*6,(1-progress)*6)};
-  if(!active.called&&progress>=profile.callAt){
-   active.called=true;emit(pose,animal?1.7:duration);
+  const pose={kind,age,at:from,distance:active.distance,speed:active.speed,speedRatio:active.speed/profile.speed,
+   ...motion,x:direction*(active.distance-travel/2),z,y,angle:direction*Math.PI/2,
+   presence:Math.min(1,progress*6,(1-progress)*6)};
+  if(animal&&!active.called&&progress>=profile.callAt){
+   active.called=true;emit(pose,1.7);
   }
   return pose;
  };
