@@ -9,8 +9,8 @@ import {furnishApartment} from './apartment-scene.js';
 const world=new T.Scene();
 world.fog=new T.FogExp2(0x526775,0);
 const camera=new T.OrthographicCamera();
-camera.position.set(...(isGarden?[10.4,16.7,22.5]:isApartment?[-7.5,14,22]:[10,11,15]));
-camera.lookAt(...(isGarden?[.37,.38,.93]:isApartment?[.45,.64,2.25]:[-.27,.65,-.26]));
+camera.position.set(...(isGarden?[11.12,16.7,22.17]:isApartment?[-7.5,14,22]:[10,11,15]));
+camera.lookAt(...(isGarden?[1.09,.38,.60]:isApartment?[.45,.64,2.25]:[-.27,.65,-.26]));
 const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
 const host=document.querySelector('#scene');
 host.append(renderer.domElement);
@@ -840,7 +840,7 @@ distantHouse(-2.08,-9.22,2.60,1.81,1.71,0x5c4d5a,0x777476);
 distantHouse(3.78,-8.48,2.80,2.15,1.90,0x424f62,0x727c78);
 distantHouse(7.41,-5.81,2.55,2.01,1.67,0x655967,0x807c79);
 }
-for(let i=0;i<29;i++){
+for(let i=0;i<(isGarden?0:29);i++){
  const x=-12+i*.86,z=-11.4+Math.sin(i*.91)*1.5,h=1.2+random()*1.7;
  const dark=[0x2c4649,0x344e50,0x405653][i%3];
  cylinder(world,x,openGround.y+h*.48,z,.045,.073,h*.95,0x465048,6).castShadow=false;
@@ -1521,7 +1521,7 @@ for(const [x,y,z,w,d,turn] of (!isCottage?[]:[
 function resize(){
  const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;
  const aspect=w/h;
- const viewHeight=isGarden?Math.max(16.1,20.1/aspect):isApartment?Math.max(15.0,25.5/aspect):Math.max(12.1,17.0/aspect);
+ const viewHeight=isGarden?Math.max(14.95,18.9/aspect):isApartment?Math.max(15.0,25.5/aspect):Math.max(12.1,17.0/aspect);
  camera.left=-viewHeight*aspect/2;camera.right=-camera.left;
  camera.top=viewHeight/2;camera.bottom=-camera.top;camera.near=.1;camera.far=60;
  camera.updateProjectionMatrix();renderer.setSize(w,h);

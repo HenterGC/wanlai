@@ -200,14 +200,43 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
    leaves.scale.set(.30,1.94,.47);leaves.rotation.z=x*.19;
   }
  }
- for(let i=0;i<20;i++){
-  const side=i%4,k=Math.floor(i/4),along=-7.6+k*3.8;
-  lowTree(side<2?along:(side===2?-7.8:9.23),-.25,side<2?(side===0?-7.2:11.5):along,.57+random()*.65,[0x304c55,0x365758,0x425e64]);
+ // The setting continues the garden's white plaster, dark stone, bamboo and broadleaf canopy.
+ for(const [x,z,size] of [[-8.2,-2.7,.92],[-7.10,-6.23,1.20],[-2.44,-7.34,1.15],
+  [1.31,-7.97,1.25],[7.88,-7.66,.99],[8.74,3.97,.80],[-7.35,4.6,.64]]){
+  lowTree(x,-.26,z,size,[0x304a47,0x3a5550,0x435c50]);
  }
- // Wet lane beyond the garden, aligned to the stone entrance.
- box(world,0,-.177,9.36,23,.07,2.35,material(0x303949,.34,.22),false).receiveShadow=true;
- for(const edge of [8.17,10.55])box(world,0,-.128,edge,23,.065,.15,0x68717a,false);
- for(let i=-11;i<=11;i++)box(world,i*1.04,-.136,9.36,.43,.009,.028,0x68727d,false);
+ for(const [cx,cz] of [[-7.05,-.80],[-5.0,-6.84],[3.04,-8.12],[7.97,-3.8],[8.59,1.18]]){
+  for(let i=0;i<8;i++){
+   const x=cx+(random()-.5)*.83,z=cz+(random()-.5)*.67,h=1.3+random()*1.35;
+   const top=[x+(i%3-.8)*.13,h-.22,z+.12];
+   beam(world,[x,-.25,z],top,.017,0x5d7650);
+   for(const side of [-1,1]){
+    const leaf=gem(world,top[0]+side*.20,top[1]-.18,z+.12,.22,0x465e49,0);
+    leaf.scale.set(1.22,.19,.44);leaf.rotation.z=side*.21;
+   }
+  }
+ }
+ for(const [x,z,w] of [[-6.40,-8.52,4.17],[1.43,-9.09,3.86]]){
+  box(world,x,.29,z,w,1.08,.19,0x747775,false);
+  box(world,x,.86,z,w+.18,.09,.32,0x303a4c,false);
+ }
+ // Irregular blue-gray flagstones lead along the front wall and connect to the gate apron.
+ const stone=[0x5f6772,0x646c75,0x595f69,0x696e75].map(color=>material(color,.10,.48));
+ for(let row=0;row<3;row++){
+  let edge=-10.30-(row%2)*.34;
+  for(let i=0;i<27;i++){
+   const length=.61+random()*.24,z=8.29+row*.48+.055*Math.sin(i*.47);
+   const slab=box(world,edge+length/2,-.062-row*.029,z,length-.022,.10,.455,stone[(i+row*2)%4],false);
+   slab.receiveShadow=true;slab.rotation.y=(random()-.5)*.038;
+   edge+=length;
+  }
+ }
+ for(const [x,z,size] of [[-6.3,5.23,.44],[-5.0,6.12,.37],[-3.9,6.34,.50],[-2.5,6.03,.34],
+  [-.1,6.38,.36],[1.1,6.38,.41],[2.62,6.39,.37],[4.14,6.29,.34],[7.55,5.7,.45],[7.82,3.94,.38]]){
+  gardenPlant(world,x,-.17,z,size);
+  const rock=gem(world,x+.25,-.14,z+.09,size*.52,0x565d66,0);
+  rock.scale.set(1.2,.55,.84);
+ }
  for(const [x,z,size] of [[5.86,-5.67,1.08],[6.18,-4.24,.82],[6.44,-1.03,.59],[6.61,.76,.49],[6.18,3.19,.68],[6.42,4.30,.55]]){
   gardenPlant(world,x,0,z,size);
   const rock=gem(world,x-.20,.14,z+.31,size*.47,0x6b7078,0);
