@@ -68,3 +68,7 @@ header #scene-select{width:auto;max-width:180px;min-height:34px;color:#c3d4d9;ba
 #sound-tour p{margin:.5rem 0}
 #tour-title{font-weight:650}
 .tour-actions{display:flex;gap:.45rem;flex-wrap:wrap}
+
+.welcome{padding:.75rem .85rem;margin:0 0 .65rem;background:#1b2b38;border:1px solid #344a59;border-radius:.55rem}
+.welcome h2{font-size:1rem;margin:0 0 .4rem}
+.welcome p{font-size:.83rem;line-height:1.55;margin:.28rem 0}
