@@ -1776,7 +1776,7 @@ export function animate(getState,onHit,onActivity,onMove){
   }
   puddles.forEach((m,i)=>{m.opacity=wetness*((i===0||i===4||i===5)?.58*T.MathUtils.lerp(.24,1,warmth):.35);});
   crowns.forEach((m,i)=>{m.rotation.z=Math.sin(clock*1.35+i*.52)*(.012+profile.wind*.051);});
-  yardRain(clock,rainAmount);outsideRain(clock,rainAmount);updateGarden?.(clock,rainAmount);
+  yardRain(clock,rainAmount);outsideRain(clock,rainAmount);updateGarden?.(clock,rainAmount,time!=='day'&&Object.values(lights).some(Boolean));
   for(const [o,side] of hinges)o.rotation.y=T.MathUtils.lerp(o.rotation.y,opened?-side*1.19:0,mix);
   const taps=state.items.get('windowRain')?.activity;
   const glassBurst=taps&&clock-taps.at<taps.duration;
