@@ -300,7 +300,7 @@ function selectItem(id,panel='sound'){
 }
 function itemName(item){
  const siblings=Array.from(items.values()).filter(o=>o.kind===item.kind);
- return catalog[item.kind].name+(siblings.length>1?' '+(siblings.indexOf(item)+1):'');
+ return (item.name??catalog[item.kind].name)+(siblings.length>1?' '+(siblings.indexOf(item)+1):'');
 }
 function toggleMute(item){
  item.muted=!item.muted;if(item.id==='windowRain')syncGlassRain();updateSound();renderSources();renderEditor();saveNow();

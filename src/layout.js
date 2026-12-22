@@ -1,10 +1,11 @@
 import {apartment,apartmentPassages,apartmentConnections,apartmentWalkTargets,apartmentRest} from './apartment-layout.js';
 import {garden,gardenWalkTargets,gardenPassages,gardenRest} from './garden-layout.js';
 const requestedScene=new URLSearchParams(globalThis.location?.search).get('scene')??globalThis.document?.documentElement?.dataset.defaultScene;
+export const isPondHouse=requestedScene==='pond-house';
 export const isApartment=requestedScene==='apartment';
 export const isGarden=requestedScene==='garden';
-export const sceneId=isGarden?'garden':isApartment?'apartment':'cottage';
-export const isCottage=sceneId==='cottage';
+export const sceneId=isGarden?'garden':isApartment?'apartment':isPondHouse?'pond-house':'cottage';
+export const isCottage=!isApartment&&!isGarden;
 export const outdoorRoom=room=>room==='yard'||(isApartment&&room==='balcony')||(isGarden&&['gallery','pavilion','bamboo'].includes(room));
 export const roomNames=isGarden?{yard:'园径',gallery:'临水廊',pavilion:'听雨亭',living:'水厅',bamboo:'竹庭'}:{bed:'卧室',living:'客厅',kitchen:'厨房',yard:isApartment?'楼下':'庭院',...(isApartment?{hall:'长走廊',balcony:'阳台'}:{})};
 export const catalog=Object.fromEntries([
@@ -83,7 +84,11 @@ const cottage={
  ].map(([room,x,y,z,angle=0,placeName])=>({room,x,y,z,angle,placeName})),
  drip:{x:-1.18,z:1.16,room:'yard'},
 };
-export const layout=isGarden?garden:isApartment?apartment:cottage;
+export const layout=isGarden?garden:isApartment?apartment:isPondHouse?{
+ ...cottage,name:'池畔小屋',
+ outdoorAreas:[...cottage.outdoorAreas,{id:'pond-path',name:'池边石径',room:'yard',x:6.03,z:.78,w:.63,d:2.2,y:-.346,surface:'stone'}],
+ starting:[...cottage.starting,{id:'pond-trickle',kind:'fountain',name:'池边流水',room:'yard',x:7.53,y:-.27,z:1.49,angle:0,powered:true,muted:false,volume:.24}],
+}:cottage;
 export const connections=isGarden?[['yard','living','hall-back',.48,1640]]:isApartment?apartmentConnections:[
  ['bed','yard','bed-out',.20,510],['bed','living','bed-inner',.48,1590],
  ['living','kitchen','divider',.57,1900],['living','yard','living-out',.40,1040],

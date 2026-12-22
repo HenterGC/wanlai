@@ -1,8 +1,9 @@
 import * as T from '../vendor/three.module.min.js';
-import {layout,catalog,roomNames,streetPoint,restingSpots,bedroomBed,isApartment,isGarden,isCottage,outdoorRoom,hasPower,isPowered} from './layout.js';
+import {layout,catalog,roomNames,streetPoint,restingSpots,bedroomBed,isApartment,isGarden,isPondHouse,isCottage,outdoorRoom,hasPower,isPowered} from './layout.js';
 import {weatherProfiles} from './weather.js';
 import {lightingAt} from './time.js';
 import {groundAt,walkable} from './walk.js';
+import {furnishHousePond} from './pond-house.js';
 import {furnishGarden} from './garden-scene.js';
 import {gardenCrossings,gardenRest,inPond} from './garden-layout.js';
 import {furnishApartment} from './apartment-scene.js';
@@ -772,6 +773,7 @@ if(isApartment){
  const slope=box(world,(stairs.left+stairs.right)/2,stairs.bottom/2,stairs.z,stairs.right-stairs.left,.02,stairs.width,new T.MeshBasicMaterial({visible:false}),false);
  slope.rotation.z=Math.atan2(-stairs.bottom,stairs.right-stairs.left);slope.userData={room:'yard'};targets.push(slope);
 }
+const updateHousePond=isPondHouse?furnishHousePond({T,world,group,cylinder,gem,mesh}):null;
 const updateGarden=isGarden?furnishGarden({
  T,layout,world,group,box,cylinder,beam,gem,mesh,material,targets,lantern,lowTree,gardenPlant,fixture,glow,lightTarget,random,
 }):null;
@@ -1836,7 +1838,7 @@ export function animate(getState,onHit,onActivity,onMove){
   }
   puddles.forEach((m,i)=>{m.opacity=wetness*((i===0||i===4||i===5)?.58*T.MathUtils.lerp(.24,1,warmth):.35);});
   crowns.forEach((m,i)=>{m.rotation.z=Math.sin(clock*1.35+i*.52)*(.012+profile.wind*.051);});
-  yardRain(clock,rainAmount);outsideRain(clock,rainAmount);updateGarden?.(clock,listener);
+  yardRain(clock,rainAmount);outsideRain(clock,rainAmount);updateGarden?.(clock,listener);updateHousePond?.(clock);
   for(const [o,side] of hinges)o.rotation.y=T.MathUtils.lerp(o.rotation.y,opened?-side*1.19:0,mix);
   const taps=state.items.get('windowRain')?.activity;
   const glassBurst=taps&&clock-taps.at<taps.duration;
