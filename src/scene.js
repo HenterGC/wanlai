@@ -757,7 +757,7 @@ if(isApartment){
  slope.rotation.z=Math.atan2(-stairs.bottom,stairs.right-stairs.left);slope.userData={room:'yard'};targets.push(slope);
 }
 const updateGarden=isGarden?furnishGarden({
- T,layout,world,group,box,cylinder,beam,gem,mesh,material,targets,lantern,lowTree,gardenPlant,fixture,glow,lightTarget,random,
+ T,renderer,camera,layout,world,group,box,cylinder,beam,gem,mesh,material,targets,lantern,lowTree,gardenPlant,fixture,glow,lightTarget,random,
 }):null;
 // The street and neighboring roofs establish context without obstructing the cutaway.
 const streetColor=new T.Color(0x344153);

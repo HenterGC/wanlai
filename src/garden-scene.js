@@ -1,17 +1,20 @@
+import {pondReflection} from './garden-reflection.js';
 import {growCanopies} from './garden-canopies.js';
 import {addGardenPlanting,addGardenBamboo} from './garden-foliage.js';
 import {configureGardenWater} from './garden-water.js';
 import {addKoi} from './garden-koi.js';
 import {pond,inPond,gardenCrossings,crossingHeight,gardenRest,gardenOutline,insideGarden} from './garden-layout.js';
 
-export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,material,targets,lantern,lowTree,gardenPlant,fixture,glow,lightTarget,random}){
+export function furnishGarden({T,renderer,camera,layout,world,group,box,cylinder,beam,gem,mesh,material,targets,lantern,lowTree,gardenPlant,fixture,glow,lightTarget,random}){
  const wood=0x584036,roof=0x414f67;
  const outline=new T.Shape(pond.map(([x,z])=>new T.Vector2(x,-z)));
  const waterSurface=new T.MeshStandardMaterial({
   color:0x456d70,roughness:.31,metalness:.04,transparent:true,opacity:.65,depthWrite:false,
  });
- const updateWater=configureGardenWater(T,waterSurface);
+
  const water=mesh(world,new T.ShapeGeometry(outline),waterSurface,0,-.09,0,false);
+ const reflection=pondReflection(T,renderer,world,camera,water);
+ const updateWater=configureGardenWater(T,waterSurface,reflection);
  water.renderOrder=1;
  const poolBed=mesh(world,new T.ShapeGeometry(outline),material(0x254650),0,-.257,0,false);
  poolBed.rotation.x=-Math.PI/2;
@@ -43,7 +46,7 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
   roofs.push({tiles,zone});
   const halfWidth=w/2+.19,halfDepth=d/2+.21;
   const rise=hipped?1.02:Math.min(1.18,d*.41);
-  const ridge=hipped?.20:halfWidth;
+  const ridge=hipped?.075:(zone==='living'?halfWidth*.72:halfWidth);
   const profile=[0,.28,.55,.79,1];
   function point(side,t,u){
    const along=(ridge+(halfWidth-ridge)*t)*u;
@@ -52,7 +55,7 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
    if(side<2)return [along,y,(side===0?1:-1)*t*halfDepth];
    return [(side===2?1:-1)*(ridge+(halfWidth-ridge)*t),y,u*t*halfDepth];
   }
-  for(let side=0;side<(hipped?4:2);side++){
+  for(let side=0;side<(ridge<halfWidth?4:2);side++){
    const strips=Math.ceil((side<2?w:d)/.21);
    const vertices=[];
    for(let i=0;i<profile.length-1;i++)for(let j=0;j<strips;j++){
@@ -85,7 +88,7 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
  canopy(hall.x,hall.z,6.05,3.10,2.65,'living','hall-main');
  canopy(pavilion.x,pavilion.z,2.42,2.35,2.27,'pavilion','pavilion',0,true);
  const fold=[
-  [.10,-4.87,3.20,0],[2.96,-4.78,2.95,-.09],[5.49,-4.95,2.44,.21],
+  [.10,-4.87,3.24,-.20],[2.96,-4.85,2.99,.19],[5.49,-5.00,2.51,-.09],
   [7.39,-4.38,2.22,-.57],[8.23,-2.81,2.34,Math.PI/2-.16],
   [8.73,2.16,2.56,Math.PI/2+.21],[8.14,4.56,2.95,Math.PI/2+.26],
  ];
@@ -117,8 +120,16 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
  for(const x of [-7.03,-2.26]){
   box(world,x,1.04,-4.77,.12,2.08,2.04,0x786757);
  }
- box(world,hall.x,.09,-3.48,5.80,.18,1.03,0x8d8280,false).receiveShadow=true;
- for(let i=0;i<4;i++)box(world,-4.60,.018+i*.022,-2.69-i*.13,2.68-i*.13,.034+i*.045,.23,0x8d888a,false);
+ box(world,hall.x,.085,-3.04,5.80,.17,1.84,0x8d8280,false).receiveShadow=true;
+ for(let i=0;i<4;i++)box(world,-4.60,-.066+i*.058,-1.64-i*.15,2.14,.10,.24,0x989199,false);
+ for(let row=0;row<4;row++)for(let col=0;col<10;col++){
+  box(world,-7.27+col*.58,.177,-3.72+row*.45,.566,.022,.437,[0x9b8e86,0xa39790,0x968b89][(row*3+col*7)%3],false);
+ }
+ for(const x of [-7.40,-6.52,-5.69,-3.48,-2.67,-1.89]){
+  box(world,x,.36,-2.17,.10,.39,.10,0xb3a59c,false);
+  box(world,x,.58,-2.17,.135,.07,.135,0xc5b7aa,false);
+ }
+ for(const x of [-6.55,-2.68])box(world,x,.42,-2.17,1.64,.085,.085,0xb3a59c,false);
  box(world,-4.60,1.24,-5.53,1.56,.70,.051,0xd2b283,false);
  box(world,-4.34,1.24,-5.495,.94,.082,.035,0x8d765e,false);
  for(const x of [-6.70,-5.89,-3.57,-2.77]){
@@ -360,6 +371,7 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
   return ring;
  });
  return (clock,rainAmount,isLit,warmth,listener)=>{
+  reflection.refresh(clock);
   swimKoi(clock);
   updateWater(clock,rainAmount,isLit,warmth);
   foam.forEach((dot,i)=>{dot.position.z=.70+((clock*.39+i*.127)%1)*.41;});
