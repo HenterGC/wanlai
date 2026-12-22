@@ -62,3 +62,9 @@ header #scene-select{width:auto;max-width:180px;min-height:34px;color:#c3d4d9;ba
 .stage[data-scene=garden] .room-tag{font-size:11px}
 
 .stage[data-scene=garden] .pavilion-seat-tag{margin-top:10px}
+
+#sound-tour{margin:.65rem 0;padding:.6rem .75rem;border:1px solid #344a59;border-radius:.55rem}
+#sound-tour summary{cursor:pointer}
+#sound-tour p{margin:.5rem 0}
+#tour-title{font-weight:650}
+.tour-actions{display:flex;gap:.45rem;flex-wrap:wrap}

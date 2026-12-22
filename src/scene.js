@@ -1230,7 +1230,36 @@ function createItem(item){
  else if(kind==='dog'||kind==='cat')createPet(g,kind==='cat');
  else if(kind==='bird')createBird(g);
  else if(kind==='bicycle')createBicycle(g);
- else if(kind==='bench'){
+ else if(kind==='teaTray'){
+  box(g,0,.028,0,.43,.052,.32,0x795342);
+  cylinder(g,-.08,.121,-.04,.080,.094,.15,0x8f684e,12);
+  cylinder(g,-.08,.213,-.04,.038,.048,.034,0xb58b60,10);
+  for(const x of [.048,.139])cylinder(g,x,.091,.066,.034,.028,.064,0xe1cdb0,10);
+ }else if(kind==='books'){
+  for(let i=0;i<3;i++){
+   const book=box(g,0,.023+i*.046,0,.27,.043,.19,[0x8f614e,0x647e72,0xa28556][i]);
+   book.rotation.y=(i-1)*.17;
+   box(g,0,.023+i*.046,.090,.22,.023,.016,0xcebd9d,false).rotation.y=book.rotation.y;
+  }
+ }else if(kind==='flowerVase'||kind==='tilePot'){
+  const tall=kind==='flowerVase',base=tall?.20:.16;
+  cylinder(g,0,base*.48,0,tall?.073:.15,tall?.051:.112,base*.96,tall?0xac8f71:0x657c6d,12);
+  for(let i=0;i<7;i++){
+   const a=i*2.4,x=Math.cos(a)*.10,z=Math.sin(a)*.10,y=base+.05+(i%3)*.045;
+   if(tall)beam(g,[0,base-.035,0],[x,y,z],.008,0x59715a);
+   const tip=gem(g,x,y,z,tall?.036:.105,tall?0xbe8581:i%2?0x7f965e:0x59816c);
+   if(!tall)tip.scale.set(1.35,.30,.62);
+  }
+ }else if(kind==='rainJar'){
+  cylinder(g,0,.20,0,.237,.18,.40,0x7e6050,14);
+  cylinder(g,0,.412,0,.252,.252,.045,0x9d7962,14);
+  cylinder(g,0,.437,0,.204,.204,.012,0x3b6569,14);
+ }else if(kind==='stoneLantern'){
+  box(g,0,.048,0,.43,.095,.43,0x858779);
+  cylinder(g,0,.244,0,.079,.103,.30,0x979789,8);
+  box(g,0,.456,0,.26,.167,.26,0xaf9668);
+  cylinder(g,0,.598,0,0,.24,.16,0x74786d,4);
+ }else if(kind==='bench'){
   for(const x of [-.49,.49])for(const z of [-.145,.145])box(g,x,.20,z,.078,.40,.070,0x4d5a5f);
   for(const z of [-.166,-.055,.055,.166])box(g,0,.414,z,1.19,.065,.095,honey);
   for(const x of [-.49,.49])box(g,x,.58,-.194,.069,.47,.073,0x54636b);
@@ -1619,7 +1648,7 @@ const hookHints=layout.hooks.map(hook=>{
  mark.visible=false;mark.renderOrder=6;
  return {hook,mark};
 });
-const tableMargins={turntable:[.24,.19],kettle:[.14,.13],fountain:[.20,.20],keyboard:[.23,.09],tv:[.37,.13],pan:[.21,.17],lamp:[.105,.105],radio:[.12,.10],speaker:[.13,.12],plant:[.12,.12]};
+const tableMargins={teaTray:[.22,.17],books:[.16,.13],tilePot:[.19,.19],flowerVase:[.13,.13],turntable:[.24,.19],kettle:[.14,.13],fountain:[.20,.20],keyboard:[.23,.09],tv:[.37,.13],pan:[.21,.17],lamp:[.105,.105],radio:[.12,.10],speaker:[.13,.12],plant:[.12,.12]};
 function tableFootprint(kind,angle){
  const [width,depth]=tableMargins[kind];
  const cos=Math.abs(Math.cos(angle)),sin=Math.abs(Math.sin(angle));

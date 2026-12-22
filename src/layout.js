@@ -16,8 +16,10 @@ export const catalog=Object.fromEntries([
  ['person','散步的人','outdoor'],['dog','小狗','outdoor'],['bird','小鸟','outdoor'],['cat','小猫','outdoor'],
  ['turntable','唱片机','table'],['kettle','烧水壶','table'],['fountain','小水景','floorOrTable'],
  ['fridge','冰箱','floor'],['doorbell','门铃','hang'],['keyboard','键盘','table'],
+ ['teaTray','陶壶茶盘','table'],['books','叠放的书','table'],['tilePot','陶盆蕨','floorOrTable'],
+ ['rainJar','蓄雨陶缸','outdoor'],['stoneLantern','石灯笼','outdoor'],['flowerVase','插花瓶','table'],
  ['speaker','音响','floorOrTable'],['bench','户外长椅','outdoor'],['bicycle','自行车','outdoor'],['lamp','台灯','table'],
-].map(([id,name,surface])=>[id,{name,surface,sound:!['plant','bench','bicycle','lamp'].includes(id)}]));
+].map(([id,name,surface])=>[id,{name,surface,sound:!['plant','bench','bicycle','lamp','teaTray','books','tilePot','rainJar','stoneLantern','flowerVase'].includes(id)}]));
 const powerDefaults={tv:true,pan:false,turntable:false,kettle:false,fountain:false,fridge:true};
 export const hasPower=kind=>Object.hasOwn(powerDefaults,kind);
 export const isPowered=item=>!hasPower(item.kind)||(item.powered??powerDefaults[item.kind]);
@@ -31,6 +33,7 @@ export const itemCategories=[
  {id:'daily',name:'日常声',items:['turntable','kettle','fountain','fridge','doorbell','keyboard']},
  {id:'hanging',name:'悬挂',items:['chime','clock']},
  {id:'courtyard',name:'庭院',items:['bucket','plant','bench','bicycle']},
+ {id:'scenery',name:'应景物件',items:isPondHouse?['teaTray','stoneLantern','rainJar','flowerVase','tilePot','books','fountain']:isApartment?['books','flowerVase','tilePot','teaTray','lamp','chime','turntable']:['rainJar','tilePot','flowerVase','teaTray','books','stoneLantern','bucket','chime']},
  {id:'living',name:'人物动物',items:['person','dog','cat','bird']},
 ];
 export const bedroomBed={x:2.50,z:2.18,w:1.58,d:2.38,angle:-Math.PI/2};
@@ -87,7 +90,7 @@ const cottage={
 };
 export const layout=isGarden?garden:isApartment?apartment:isPondHouse?{
  ...cottage,name:'池畔小屋',spawn:'living',
- rooms:pondRooms,walls:pondWalls,tables:[],hooks:[],displaySurfaces:[],
+ rooms:pondRooms,walls:pondWalls,tables:[],hooks:[],displaySurfaces:[{room:'living',x:.99,z:-2.83,w:1.15,d:.63,y:.391},{room:'study',x:5.54,z:-3.81,w:1.27,d:.58,y:.743}],
  drip:{x:3.34,z:.38,room:'yard'},
  outdoorAreas:[
   {id:'pond-path',name:'池边石径',room:'yard',x:3.48,z:1.75,w:1.0,d:2.61,y:-.36,surface:'stone'},

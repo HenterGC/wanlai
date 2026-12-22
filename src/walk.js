@@ -47,7 +47,7 @@ export function walkable(x,z,items=[]){
  }
  if(furniture.some(r=>blocks(x,z,r)))return false;
  return !items.some(item=>{
-  const size={bench:[1.22,.43],bicycle:[.42,1.25],bucket:[.50,.50],fan:[.36,.36],plant:[.35,.35],speaker:[.32,.32],fridge:[.57,.60],fountain:[.46,.46]}[item.kind];
+  const size={bench:[1.22,.43],bicycle:[.42,1.25],bucket:[.50,.50],fan:[.36,.36],plant:[.35,.35],speaker:[.32,.32],fridge:[.57,.60],fountain:[.46,.46],tilePot:[.34,.34],rainJar:[.56,.56],stoneLantern:[.46,.46]}[item.kind];
   return size&&blocks(x,z,{...item,w:size[0],d:size[1]});
  });
 }

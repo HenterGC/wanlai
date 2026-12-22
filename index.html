@@ -27,6 +27,15 @@
 <p id="save-warning" role="status" hidden></p>
 </section>
 <div id="controls">
+<details id="sound-tour">
+ <summary>新手引导</summary>
+ <p id="tour-title"></p>
+ <p id="tour-step" aria-live="polite"></p>
+ <div class="tour-actions">
+  <button id="tour-action" type="button">体验这一步</button>
+  <button id="tour-next" type="button">下一步</button>
+ </div>
+</details>
 <div id="panel-tabs" role="tablist" aria-label="小屋控制">
  <button id="tab-sound" role="tab" aria-selected="true" aria-controls="panel-sound">声音</button>
  <button id="tab-objects" role="tab" aria-selected="false" aria-controls="panel-objects" tabindex="-1">布置</button>

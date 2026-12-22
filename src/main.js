@@ -220,6 +220,50 @@ play.onclick=async()=>{
  catch(error){note(error.message||'试听启动失败，请重试。');}
  finally{play.disabled=false;}
 };
+const tours={
+ cottage:{title:'雨庭小屋 · 窗内窗外的雨声',steps:[
+  ['先在卧室听。雨打玻璃的声音近，院中的雨声隔着墙。','bed'],
+  ['走到庭院，再听雨声的音量和方向。','yard'],
+ ]},
+ apartment:{title:'长廊公寓 · 从走廊听向阳台',steps:[
+  ['站在走廊，听隔着阳台门传来的雨声。','hall'],
+  ['走到阳台，比较雨声和风铃的方位。','balcony'],
+ ]},
+ 'pond-house':{title:'池畔小屋 · 沿着石槽落水声走',steps:[
+  ['先在客厅听石槽落水声从哪里传来。','living'],
+  ['坐进东翼听水间，听靠近石槽时的细碎水声。','listeningSeat'],
+ ]},
+};
+const tour=tours[sceneId];
+if(tour){
+ const details=$('#sound-tour'),title=$('#tour-title'),step=$('#tour-step');
+ const action=$('#tour-action'),next=$('#tour-next');
+ const steps=[...tour.steps,['打开布置，选一个物件，再点地图上的合适位置放下。','objects']];
+ let index=0;
+ const render=()=>{
+  title.textContent=tour.title;
+  step.textContent=(index+1)+' / '+steps.length+'　'+steps[index][0];
+  action.textContent=index===steps.length-1?'打开布置':'前往并试听';
+  next.textContent=index===steps.length-1?'完成':'下一步';
+ };
+ next.onclick=()=>{
+  if(index<steps.length-1){index++;render();return;}
+  try{localStorage.setItem('wanlai-tour:'+sceneId,'done');}catch{}
+  details.open=false;index=0;render();
+ };
+ action.onclick=async()=>{
+  const target=steps[index][1];
+  if(target==='objects'){showPanel('objects');return;}
+  try{
+   if(!state.audioPlaying&&!play.disabled)await play.onclick();
+   if(state.weather!=='rain'){state.weather='rain';updateWeather();updateSound();}
+   if(restingSpots[target])restAt(target);
+   else setListener(target);
+  }catch(error){note(error.message);}
+ };
+ try{details.open=!localStorage.getItem('wanlai-tour:'+sceneId);}catch{details.open=true;}
+ render();
+}else $('#sound-tour').hidden=true;
 function toggleWindow(){
  if(state.placing)return;
  state.opened=!state.opened;
@@ -409,7 +453,7 @@ function renderEditor(){
   root.append(row);
  }
 }
-const placementSize={tv:.42,pan:.24,radio:.15,lamp:.13,plant:.17,speaker:.17,fan:.21,bench:.37,bicycle:.27,turntable:.19,kettle:.13,fountain:.23,fridge:.28,doorbell:.09,keyboard:.16,bucket:.24,person:.18,dog:.17,cat:.15,bird:.10,clock:.12,chime:.10};
+const placementSize={teaTray:.22,books:.15,tilePot:.18,rainJar:.28,stoneLantern:.24,flowerVase:.12,tv:.42,pan:.24,radio:.15,lamp:.13,plant:.17,speaker:.17,fan:.21,bench:.37,bicycle:.27,turntable:.19,kettle:.13,fountain:.23,fridge:.28,doorbell:.09,keyboard:.16,bucket:.24,person:.18,dog:.17,cat:.15,bird:.10,clock:.12,chime:.10};
 const placementHint=()=>$('#placement-text');
 let placementError='';
 function blockedPlacement(point,placing){
