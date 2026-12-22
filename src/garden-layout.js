@@ -3,7 +3,7 @@ const wall=(id,name,x,z,length,axis,h)=>({id,name,x,z,length,axis,h,color:0xd2c8
 export const pond=[
  [-3.75,-2.93],[-2.65,-3.43],[.55,-3.30],[2.34,-2.75],[3.15,-1.75],
  [3.95,-1.13],[3.95,-.51],[3.13,-.36],[2.85,1.98],[1.52,3.22],
- [-.55,3.30],[-2.56,2.74],[-3.74,1.67],[-4.10,-.26],
+ [-.55,3.73],[-2.56,3.47],[-3.74,2.24],[-4.10,-.26],
 ];
 export const gardenBridge=area('bridge','石梁观水台',3.65,-.82,1.43,.58);
 export const garden={
@@ -12,7 +12,7 @@ export const garden={
  outdoorAreas:[
   area('lane','园外石巷',0,6.42,13,1.5),
   area('entry','入口小院',4.70,4.69,2.54,1.62),
-  area('south','南岸石径',-.37,4.11,7.83,1.20),
+  area('south','南岸石径',-.37,4.11,7.83,.83),
   area('east','叠石小径',4.55,.57,1.90,5.22),
   gardenBridge,
   area('north','后廊',-.12,-3.49,8.22,.91),
@@ -31,8 +31,9 @@ export const garden={
   wall('garden-west','西侧园墙',-5.85,0,11.3,'z',1.82),
   wall('garden-north','北侧园墙',0,-5.65,11.7,'x',1.91),
   wall('garden-east','东侧园墙',5.85,0,11.3,'z',1.50),
-  wall('garden-front','临巷白墙',-.61,5.65,10.48,'x',.78),
+  wall('garden-front','临巷白墙',-.61,5.65,10.48,'x',1.01),
   wall('entry-screen','入口漏窗墙',4.56,3.66,2.58,'x',1.70),
+  wall('entry-return','小院折墙',3.29,3.15,1.05,'z',1.34),
   wall('bamboo-front','竹庭南墙',3.46,-2.99,1.04,'x',1.52),
   wall('bamboo-west','竹庭西墙',2.945,-4.89,1.52,'z',1.55),
   wall('hall-back','水厅后墙',-.14,-5.53,4.33,'x',1.85),

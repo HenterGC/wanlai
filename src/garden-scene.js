@@ -1,9 +1,17 @@
+import {addKoi} from './garden-koi.js';
 import {pond,inPond,gardenBridge} from './garden-layout.js';
 
 export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,material,targets,lantern,lowTree,gardenPlant,fixture,glow,lightTarget,random}){
  const wood=0x49372e,roof=0x343e53;
  const outline=new T.Shape(pond.map(([x,z])=>new T.Vector2(x,-z)));
- const water=mesh(world,new T.ShapeGeometry(outline),material(0x2c5863,.17,.36),0,-.09,0,false);
+ const waterSurface=new T.MeshStandardMaterial({
+  color:0x2b5963,roughness:.29,metalness:.08,transparent:true,opacity:.61,depthWrite:false,
+ });
+ const water=mesh(world,new T.ShapeGeometry(outline),waterSurface,0,-.09,0,false);
+ water.renderOrder=1;
+ const poolBed=mesh(world,new T.ShapeGeometry(outline),material(0x1b3d43),0,-.257,0,false);
+ poolBed.rotation.x=-Math.PI/2;
+ const swimKoi=addKoi({T,world,group,mesh});
  water.rotation.x=-Math.PI/2;
  water.receiveShadow=true;
  const bank=new T.Shape([
@@ -63,9 +71,10 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
   const dx=w/2-.23,dz=d/2-.19;
   lantern(x+dx*Math.cos(angleY)+dz*Math.sin(angleY),height-.31,z+dz*Math.cos(angleY)-dx*Math.sin(angleY),zone,key);
  }
- canopy(-4.92,-.30,7.98,1.18,2.03,'gallery','gallery-middle',Math.PI/2);
+ canopy(-4.96,.15,4.53,1.20,2.03,'gallery','gallery-middle',Math.PI/2-.08);
+ canopy(-5.07,2.91,1.64,1.19,1.86,'gallery','gallery-front',Math.PI/2+.16);
  canopy(-3.33,-.65,1.85,2.40,2.10,'pavilion','pavilion',0,true);
- canopy(-.14,-4.89,4.34,1.44,2.21,'living','hall-main');
+ canopy(-.14,-4.75,4.73,1.72,2.22,'living','hall-main');
  canopy(5.48,5.39,.85,.82,2.05,'yard','entrance-wall');
  // Rail the pavilion on the waterside, leaving the west approach open.
  for(const [x,z,w,d] of [[-2.59,-.67,.055,1.94],[-3.31,-1.63,1.43,.055]]){
@@ -140,8 +149,8 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
   const rock=gem(scholarRock,x,y,z,size,0x788286,1);
   rock.scale.set(sx,sy,.74);
  }
- for(let i=0;i<13;i++){
-  const x=3.26+((i*7)%11)*.081,z=-5.21+((i*5)%13)*.067;
+ for(let i=0;i<22;i++){
+  const x=3.23+((i*7)%17)*.087,z=-5.43+((i*5)%13)*.096;
   const h=1.15+(i%7)*.17;
   cylinder(world,x,h/2,z,.023,.036,h,0x627449,6);
   for(const side of [-1,1]){
@@ -160,14 +169,28 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
   [5.38,-5.37,'bamboo','rear-door'],[3.66,1.87,'yard','east-path'],
   [-2.71,-3.55,'living','hall-west-path'],[2.47,-3.50,'living','hall-east-path'],
   [3.80,4.77,'yard','entrance-floor'],[1.94,3.38,'yard','willow'],
-  [-5.38,3.39,'gallery','gallery-front'],
+
  ]){
   box(world,x,.045,z,.23,.09,.23,0x555762);
   lantern(x,.25,z,room,id);
  }
  // Entrance tree, flowering bank and a willow with hanging boughs.
  lowTree(3.91,.01,4.88,.89,[0x3b5845,0x527053,0x7b805c]);
- lowTree(-3.69,.01,-3.91,1.13,[0x727a6b,0xac9ba1,0xcdb4b1]);
+ const blossom=group(world,-3.96,.01,-3.75);
+ beam(blossom,[0,0,0],[.18,1.68,.00],.068,0x51453e);
+ for(let i=0;i<9;i++){
+  const angle=i*2.399,r=.37+(i%4)*.19;
+  const end=[.14+Math.cos(angle)*r,1.47+(i%5)*.19,Math.sin(angle)*r];
+  beam(blossom,[.06,.85+(i%3)*.23,0],end,.024,0x685348);
+  const canopy=gem(blossom,...end,.26,0x526e56,0);
+  canopy.scale.set(1.45,.48,1.05);
+  for(let j=0;j<5;j++){
+   const a=j*2.399+i;
+   const flower=gem(blossom,end[0]+Math.cos(a)*.22,end[1]+.06+random()*.10,end[2]+Math.sin(a)*.19,.065+random()*.045,j%2?0xd9c0bf:0xebdbc9,0);
+   flower.scale.set(1.13,.62,.95);
+  }
+ }
+
  const willow=group(world,2.01,.01,3.07);
  beam(willow,[0,0,0],[-.24,1.97,.04],.085,0x5b493e);
  for(let i=0;i<13;i++){
@@ -200,6 +223,15 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
  for(const side of [-1,1])box(world,bridge.x,-.037,bridge.z+side*.29,bridge.w,.09,.065,0x939397);
 
 
+ // Low plants and stones break up the straight foreground edge.
+ for(let i=0;i<18;i++){
+  const x=-4.35+i*.47,z=4.78+Math.sin(i*1.8)*.23;
+  gardenPlant(world,x,.015,z,.22+random()*.17,i%4===1);
+  if(i%3!==1){
+   const stone=gem(world,x+.15,.06,z+.08,.16+random()*.11,0x626773,0);
+   stone.scale.set(1.23,.65,.83);
+  }
+ }
  const glints=[];
  for(const [x,z,id,room] of [[.98,-2.90,'hall-main','living'],[-3.18,-.33,'pavilion','pavilion'],[2.50,-2.16,'hall-east-path','living']]){
   for(let i=0;i<17;i++){
@@ -207,7 +239,7 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
    if(!inPond(px,pz))continue;
    const mat=new T.MeshBasicMaterial({color:0xffb16e,transparent:true,opacity:0,depthWrite:false});
    const mark=mesh(world,new T.PlaneGeometry(.13+i*.025,.025),mat,px,-.087,pz,false);
-   mark.rotation.x=-Math.PI/2;
+   mark.rotation.x=-Math.PI/2;mark.renderOrder=2;
    glints.push({mark,id,room});
   }
  }
@@ -215,10 +247,11 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
  const rings=rippleSites.filter(([x,z])=>inPond(x,z)).map(([x,z])=>{
   const mat=new T.MeshBasicMaterial({color:0x9dc5d7,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide});
   const ring=mesh(world,new T.RingGeometry(.94,1,26),mat,x,-.085,z,false);
-  ring.rotation.x=-Math.PI/2;
+  ring.rotation.x=-Math.PI/2;ring.renderOrder=2;
   return ring;
  });
  return (clock,rainAmount,isLit,warmth,listener)=>{
+  swimKoi(clock);
   for(const {tiles,zone} of roofs)tiles.visible=zone==='yard'||listener.room!==zone;
 
   glints.forEach(({mark,id,room},i)=>{

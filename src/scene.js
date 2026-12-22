@@ -9,7 +9,7 @@ import {furnishApartment} from './apartment-scene.js';
 const world=new T.Scene();
 world.fog=new T.FogExp2(0x526775,0);
 const camera=new T.OrthographicCamera();
-camera.position.set(...(isGarden?[7.8,17.5,22.5]:isApartment?[-7.5,14,22]:[10,11,15]));
+camera.position.set(...(isGarden?[10.4,16.7,22.5]:isApartment?[-7.5,14,22]:[10,11,15]));
 camera.lookAt(...(isGarden?[0,.38,.88]:isApartment?[.45,.64,2.25]:[-.27,.65,-.26]));
 const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
 const host=document.querySelector('#scene');
@@ -661,8 +661,23 @@ for(const land of layout.outdoorAreas){
  const root=group(world,x,y,z);root.userData={surface:'floor',room,area:id,baseY:y,placeName:name};targets.push(root);
  const edgeColor={path:0x415748,garden:0x384f43,grove:0x344c43}[id]??0x3d5748;
  const floorColor=isGarden?0x75767a:{path:0x4d6252,garden:0x526550,grove:0x3b554b,court:0x77736b,entry:0x706f67,sidepark:0x53684f}[id]??(id==='verge'?0x54704e:0x43604c);
- box(root,0,-.07,0,w,.13,d,edgeColor,false).receiveShadow=true;
+ if(!isGarden||id!=='east')box(root,0,-.07,0,w,.13,d,edgeColor,false).receiveShadow=true;
  const rows=Math.ceil(d/.47),cols=Math.ceil(w/.55);
+ if(isGarden&&id==='east'){
+  // A curved run of pavers marks the route; the shared floor remains its pick surface.
+  const tileBase=box(root,0,-.014,0,w,.012,d,new T.MeshBasicMaterial({visible:false}),false);
+  tileBase.castShadow=false;
+  for(let i=0;i<19;i++){
+   const z=-d/2+(i+.5)*d/19;
+   const curve=.36*Math.sin(z*1.14);
+   for(const side of [-1,1]){
+    const paver=box(root,curve+side*.245,-.005,z,.474,.018,d/19-.019,
+     material([0x767a80,0x85838a,0x777985][(i+(side>0?1:0))%3]),false);
+    paver.rotation.y=Math.atan(.41*Math.cos(z*1.14));paver.receiveShadow=true;
+   }
+  }
+  continue;
+ }
  const gardenTile=isGarden?material(floorColor,0,.78):null;
  for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){
   const c=new T.Color(floorColor).multiplyScalar(.83+random()*.27);
@@ -1509,7 +1524,7 @@ for(const [x,y,z,w,d,turn] of (!isCottage?[]:[
 function resize(){
  const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;
  const aspect=w/h;
- const viewHeight=isGarden?Math.max(15.7,17.5/aspect):isApartment?Math.max(15.0,25.5/aspect):Math.max(12.1,17.0/aspect);
+ const viewHeight=isGarden?Math.max(14.9,16.4/aspect):isApartment?Math.max(15.0,25.5/aspect):Math.max(12.1,17.0/aspect);
  camera.left=-viewHeight*aspect/2;camera.right=-camera.left;
  camera.top=viewHeight/2;camera.bottom=-camera.top;camera.near=.1;camera.far=60;
  camera.updateProjectionMatrix();renderer.setSize(w,h);
