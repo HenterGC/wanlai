@@ -2,7 +2,7 @@ import {catalog,isApartment,isGarden,itemCategories,layout,roomNames} from './la
 import {weatherProfiles} from './weather.js';
 import {speeds} from './time.js';
 
-const key=isGarden?'wanlai:suzhou-garden:scene:v1':isApartment?'wanlai:hall-apartment:scene:v1':'wanlai:rain-cottage:scene:v1';
+const key=isGarden?'wanlai:suzhou-garden:scene:v2':isApartment?'wanlai:hall-apartment:scene:v1':'wanlai:rain-cottage:scene:v1';
 const initialItems=new Map(layout.starting.map(item=>[item.id,item]));
 const addable=new Set(itemCategories.flatMap(category=>category.items));
 const roomIds=Object.keys(roomNames);

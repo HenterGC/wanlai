@@ -1,6 +1,6 @@
 # 版本与 GitHub 发布
 
-当前版本为 **v5.3.2**。版本变更记录在 [CHANGELOG.md](CHANGELOG.md)。
+当前版本为 **v6.0.0**。版本变更记录在 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 怎么升版本号
 
@@ -14,9 +14,9 @@
 
 ## 比赛结束后上传
 
-1. 解压 **万籁-v5.3.2-源码.zip**。解压后的目录可作为仓库根目录，里面直接有 `README.md` 和 `package.json`。
+1. 解压 **万籁-v6.0.0-源码.zip**。解压后的目录可作为仓库根目录，里面直接有 `README.md` 和 `package.json`。
 2. 将目录内容上传到你自己的 GitHub 仓库。静态部署文件可在本地用 `npm run build` 生成，产物在 `dist/`。构建输出已加进 `.gitignore`。
-3. 可以创建标签和 Release **v5.3.2**，发布说明复制更新日志中对应小节，附件使用 **万籁-v5.3.2-离线试玩.html**。
+3. 可以创建标签和 Release **v6.0.0**，发布说明复制更新日志中对应小节，附件使用 **万籁-v6.0.0-离线试玩.html**。
 4. 如果希望 GitHub 也保留完整的开发过程，优先用随档案生成的 Git bundle，克隆后使用 GitHub Desktop 的 Publish repository，或关联自己的远程仓库并推送分支与标签。旧版是根据写入记录重建的提交，提交时间是实际归档时间。
 
 录音、Three.js 与其他随包素材的署名和许可见 [录音来源](audio/SOURCES.md) 与 [Three.js 许可证](vendor/LICENSE)。

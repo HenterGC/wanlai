@@ -475,7 +475,7 @@ function place(event,point){
  }
  const old=items.get(placing.id);
  const previous=old&&{x:old.x,y:old.y,z:old.z,room:old.room,area:old.area,placeName:old.placeName,angle:old.angle};
- const entry=old??{id:'item-'+(++nextId),kind:placing.kind,muted:false,volume:placing.kind==='chime'?.42:.78,angle:0};
+ const entry=old??{id:'item-'+(++nextId),kind:placing.kind,muted:false,volume:placing.kind==='fountain'?.32:placing.kind==='chime'?.42:.78,angle:0};
  Object.assign(entry,candidate);items.set(entry.id,entry);
  syncItem(entry);audio.add(entry);stopPlacement();updateSound();renderLights();replanWalk();
  selectItem(entry.id,'objects');

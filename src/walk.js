@@ -1,6 +1,6 @@
 import {weatherProfiles} from './weather.js';
 import {apartmentFurniture} from './apartment-layout.js';
-import {gardenObstacles,inPond,onGardenBridge,gardenBridge,gardenBridgeHeight,insideGarden} from './garden-layout.js';
+import {gardenObstacles,inPond,crossingAt,crossingHeight,insideGarden} from './garden-layout.js';
 import {bedroomBed,isApartment,isGarden,layout,passages} from './layout.js';
 
 const spacing=.20, body=.145;
@@ -29,7 +29,7 @@ function boundary(x,z,r){
 export function walkable(x,z,items=[]){
  if(Math.abs(x)>20||Math.abs(z)>20)return false;
  if(isGarden){
-  const street=z>=7.05&&z<=8.20&&Math.abs(x)<7.67;
+  const street=z>=8.87&&z<=10.17&&Math.abs(x)<11.5;
   if((!insideGarden(x,z)&&!street)||inPond(x,z))return false;
   if(!roomAt(x,z)&&[[-.09,0],[.09,0],[0,-.09],[0,.09]].some(([dx,dz])=>inPond(x+dx,z+dz)))return false;
  }
@@ -52,7 +52,8 @@ export function walkable(x,z,items=[]){
 export function groundAt(x,z){
  const room=roomAt(x,z);
  if(isGarden){
-  if(onGardenBridge(x,z))return {x,z,y:gardenBridgeHeight(z),room:'yard',area:'bridge',placeName:gardenBridge.name,surface:'stone',sheltered:false};
+  const crossing=crossingAt(x,z);
+  if(crossing)return {x,z,y:crossingHeight(crossing,x,z),room:'yard',area:crossing.id,placeName:crossing.name,surface:'stone',sheltered:false};
   const def=layout.rooms.find(r=>r.id===room);
   const area=layout.outdoorAreas.find(r=>inside(x,z,r));
   return {x,z,y:0,room:room??'yard',placeName:room?null:area?.name,

@@ -35,7 +35,7 @@ export function addKoi({T,world,group,mesh}){
    const angle=clock*(.23+i*.016)+i*2.399;
    const direction=i%2?-1:1;
    const a=angle*direction;
-   const xRadius=1.41+(i%3)*.23,zRadius=.94+(i%4)*.32;
+   const xRadius=2.14+(i%3)*.43,zRadius=1.28+(i%4)*.38;
    fish.position.set(xRadius*Math.cos(a)-.12,-.159+Math.sin(clock*1.3+i)*.018,zRadius*Math.sin(a)+.30);
    fish.rotation.y=Math.atan2(-xRadius*Math.sin(a)*direction,zRadius*Math.cos(a)*direction)+.055*Math.sin(clock*6+i);
    tail.rotation.y=Math.sin(clock*(6.1+i*.3)+i)*.58;

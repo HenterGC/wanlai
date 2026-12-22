@@ -1,5 +1,5 @@
 import {addKoi} from './garden-koi.js';
-import {pond,inPond,gardenBridge,gardenBridgeHeight,gardenOutline,gardenGate} from './garden-layout.js';
+import {pond,inPond,gardenCrossings,crossingHeight,gardenRest,gardenOutline,gardenGate} from './garden-layout.js';
 
 export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,material,targets,lantern,lowTree,gardenPlant,fixture,glow,lightTarget,random}){
  const wood=0x49372e,roof=0x343e53;
@@ -41,7 +41,7 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
    return [(side===2?1:-1)*(ridge+(halfWidth-ridge)*t),y,u*t*halfDepth];
   }
   for(let side=0;side<(hipped?4:2);side++){
-   const strips=Math.ceil((side<2?w:d)/.15);
+   const strips=Math.ceil((side<2?w:d)/.21);
    const vertices=[];
    for(let i=0;i<profile.length-1;i++)for(let j=0;j<strips;j++){
     const u=-1+2*j/strips,v=-1+2*(j+1)/strips;
@@ -68,240 +68,238 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
   const dx=w/2-.23,dz=d/2-.19;
   lantern(x+dx*Math.cos(angleY)+dz*Math.sin(angleY),height-.31,z+dz*Math.cos(angleY)-dx*Math.sin(angleY),zone,key);
  }
- canopy(-4.92,-.05,4.03,1.23,2.00,'gallery','gallery-middle',Math.PI/2-.15);
- canopy(-5.04,2.55,2.48,1.18,1.77,'gallery','gallery-front',Math.PI/2+.20);
- canopy(-3.33,-.65,1.85,2.40,2.10,'pavilion','pavilion',0,true);
- canopy(-.14,-4.75,4.73,1.72,2.22,'living','hall-main');
- canopy(gardenGate.x,gardenGate.z,1.0,.89,1.98,'yard','entrance-wall');
- // Rail the pavilion on the waterside, leaving the west approach open.
- for(const [x,z,w,d] of [[-2.59,-.67,.055,1.94],[-3.31,-1.63,1.43,.055]]){
-  for(const y of [.18,.53])box(world,x,y,z,w,.065,d,wood);
-  for(const offset of [-.65,-.33,0,.33,.65])
-   box(world,x+(w>d?offset:0),.34,z+(d>w?offset:0),.05,.35,.05,wood);
- }
+ const hall=layout.rooms.find(room=>room.id==='living');
+ const pavilion=layout.rooms.find(room=>room.id==='pavilion');
+ canopy(hall.x,hall.z,5.54,2.49,2.65,'living','hall-main');
+ canopy(pavilion.x,pavilion.z,2.42,2.35,2.27,'pavilion','pavilion',0,true);
+ const fold=[
+  [.10,-4.87,3.20,0],[2.96,-4.78,2.95,-.09],[5.49,-4.95,2.44,.21],
+  [7.39,-4.38,2.22,-.57],[8.23,-2.81,2.34,Math.PI/2-.16],
+  [8.73,2.16,2.56,Math.PI/2+.21],[8.14,4.56,2.95,Math.PI/2+.26],
+ ];
+ fold.forEach(([x,z,w,angle],i)=>canopy(x,z,w,1.16,1.94,i<5?'gallery':'yard','gallery-'+i,angle));
+ canopy(gardenGate.x,gardenGate.z,1.66,1.17,2.30,'yard','entrance-wall');
+ canopy(-5.52,-6.70,2.0,1.07,1.92,'yard','back-yard',-.12);
+ canopy(6.94,-6.55,1.5,1.05,1.91,'bamboo','bamboo-door',-.27);
+
  function lattice(x,y,z,w,h,angle=0){
-  const panel=group(world,x,y,z);
-  panel.rotation.y=angle;
+  const panel=group(world,x,y,z);panel.rotation.y=angle;
   for(const side of [-1,1]){
-   box(panel,side*w/2,0,0,.073,h,.061,wood);
-   box(panel,0,side*h/2,0,w,.071,.061,wood);
+   box(panel,side*w/2,0,0,.066,h,.069,wood,false);
+   box(panel,0,side*h/2,0,w,.067,.069,wood,false);
   }
-  for(const u of [-.33,-.17,0,.17,.33])box(panel,w*u,0,0,.031,h,.036,wood);
-  for(const v of [-.28,-.075,.19])box(panel,0,h*v,0,w,.027,.034,wood);
+  for(const u of [-.33,-.17,0,.17,.33])box(panel,w*u,0,0,.026,h,.041,wood,false);
+  for(const v of [-.28,-.075,.19])box(panel,0,h*v,0,w,.025,.047,wood,false);
  }
- // Lattice screens have real emissive panes and independent switches.
  function windowLantern(x,y,z,w,h,angle,room,key){
   const id='garden-light-'+key;
-  const panel=group(world,x,y,z);panel.rotation.y=angle;
-  lightTarget(panel,id,room);
-  box(panel,0,0,0,w,h,.045,fixture(0xffb36a,1.37,room,id),false);
-  lattice(x+Math.sin(angle)*.033,y,z+Math.cos(angle)*.033,w,h,angle);
-  glow(panel,0,0,.18,0xffb77b,2.8,2.38,.08,room,id);
+  const panel=group(world,x,y,z);panel.rotation.y=angle;lightTarget(panel,id,room);
+  box(panel,0,0,0,w,h,.036,fixture(0xffb36a,1.42,room,id),false);
+  lattice(x+Math.sin(angle)*.032,y,z+Math.cos(angle)*.032,w,h,angle);
+  glow(panel,0,0,.22,0xffb77b,1.98,2.28,.08,room,id);
  }
- windowLantern(-1.54,1.11,-4.14,.72,1.16,0,'living','hall-west-window');
- windowLantern(1.19,1.11,-4.14,.72,1.16,0,'living','hall-east-window');
- windowLantern(6.80,1.10,-.71,.54,.59,-1.30,'yard','north-window');
- windowLantern(7.11,1.10,2.87,.59,.65,-1.73,'yard','east-window');
- // Raised plinth and broad shallow stair at the water hall.
- for(let i=0;i<3;i++)box(world,.28,.026+i*.023,-3.51-i*.128,2.55-i*.13,.05+i*.046,.19,0x92929a,false);
- for(const x of [-2.16,2.03])box(world,x,.77,-4.88,.10,1.54,1.38,0x685345);
+ for(const [index,x] of [-6.63,-5.91,-3.54,-2.82].entries()){
+  windowLantern(x,1.13,-4.15,.62,1.53,0,'living','hall-window-'+index);
+ }
+ for(const x of [-7.03,-2.26]){
+  box(world,x,1.04,-4.77,.12,2.08,2.04,0x786757);
+ }
+ box(world,hall.x,.09,-3.48,5.80,.18,1.03,0x8d8280,false).receiveShadow=true;
+ for(let i=0;i<4;i++)box(world,-4.60,.018+i*.022,-2.69-i*.13,2.68-i*.13,.034+i*.045,.23,0x8d888a,false);
+ box(world,-4.60,1.24,-5.53,1.56,.70,.051,0xd2b283,false);
+ box(world,-4.34,1.24,-5.495,.94,.082,.035,0x8d765e,false);
+ windowLantern(7.47,1.08,6.57,.53,.53,0,'yard','entry-window');
+ for(const [x,z,w,d] of [[5.41,.30,.07,1.88],[6.43,-.64,1.93,.07],[6.43,1.30,1.98,.07]]){
+  for(const y of [.16,.50])box(world,x,y,z,w,.059,d,wood,false);
+  for(const off of [-.74,-.36,0,.36,.74]){
+   box(world,x+(w>d?off:0),.30,z+(d>w?off:0),.047,.40,.047,wood,false);
+  }
+ }
  for(const t of layout.tables){
+  if(t.room==='pavilion'){
+   cylinder(world,t.x,t.y-.035,t.z,.29,.29,.075,0xa98359,12);
+   cylinder(world,t.x,t.y*.49,t.z,.075,.12,t.y*.87,wood,8);
+   continue;
+  }
   box(world,t.x,t.y-.035,t.z,t.w,.07,t.d,0x876346);
   for(const dx of [-1,1])for(const dz of [-1,1])
    box(world,t.x+dx*(t.w/2-.07),t.y/2,t.z+dz*(t.d/2-.07),.07,t.y,.07,wood);
  }
- const seat=group(world,-3.22,0,.20);
- seat.userData={rest:'pavilionSeat'};targets.push(seat);
- box(seat,0,.36,0,1.01,.09,.31,0x9b7450);
- box(seat,0,.57,.12,1.01,.13,.06,wood);
- for(const x of [-.41,.41])box(seat,x,.17,0,.09,.34,.27,wood);
- for(const [x,z,w,d] of [[-1.50,-4.94,.52,.47],[.50,-4.94,.51,.47]]){
-  box(world,x,.29,z,w,.1,d,0x85664b);
-  box(world,x,.48,z-.19,w,.36,.07,wood);
-  for(const dx of [-.17,.17])for(const dz of [-.15,.15])box(world,x+dx,.14,z+dz,.06,.28,.06,wood);
- }
- // Open lattice in a low screen lets visitors see water before they reach the pond.
- const latticeX=4.58,latticeZ=3.66;
- for(const dx of [-.41,-.23,-.05,.13,.31])
-  box(world,latticeX+dx,1.12,latticeZ,.038,.62,.08,wood);
- for(const y of [.80,1.02,1.23,1.44])
-  box(world,latticeX,y,latticeZ,.96,.048,.08,wood);
- // Break up the shore with varied, low rock clusters and planted pockets.
- pond.forEach(([x,z],i)=>{
-  const [nextX,nextZ]=pond[(i+1)%pond.length];
-  for(let j=0;j<(i%3===0?2:1);j++){
-   const t=(j+.38)/2;
-   const px=x+(nextX-x)*t,pz=z+(nextZ-z)*t;
-   const inWalkway=layout.outdoorAreas.some(a=>Math.abs(px-a.x)<a.w/2&&Math.abs(pz-a.z)<a.d/2);
-   if(inWalkway||(px< -2.6&&pz> -1.85&&pz<.62)||Math.abs(px-gardenBridge.x)<.70&&Math.abs(pz-gardenBridge.z)<1.34)continue;
-   const size=.14+((i*11+j*7)%13)*.025;
-   const rock=gem(world,px,.035,pz,size,[0x657075,0x737a83,0x586369][j],0);
-   rock.scale.set(1.28,.68,.95);
-   rock.rotation.y=(i+j)*1.17;
-   if(j===0&&i%3===1)gardenPlant(world,px,.07,pz,.21,i%4===0);
-  }
- });
- const scholarRock=group(world,3.35,0,1.35);
- for(const [x,y,z,size,sx,sy] of [[-.21,.26,0,.29,.82,1.22],[.19,.35,.05,.30,.65,1.29],[-.08,.66,-.07,.32,1.05,.62]]){
-  const rock=gem(scholarRock,x,y,z,size,0x788286,1);
-  rock.scale.set(sx,sy,.74);
- }
- for(let i=0;i<22;i++){
-  const x=3.23+((i*7)%17)*.087,z=-5.43+((i*5)%13)*.096;
-  const h=1.15+(i%7)*.17;
-  cylinder(world,x,h/2,z,.023,.036,h,0x627449,6);
-  for(const side of [-1,1]){
-   beam(world,[x,h*.63,z],[x+side*.25,h*.83,z+.16],.014,0x56774b);
-   const leaf=gem(world,x+side*.20,h*.82,z+.19,.24,0x56734a,0);
-   leaf.scale.set(1.34,.19,.46);
-  }
- }
- lowTree(-3.70,0,-4.65,.84,[0x466450,0x597962,0x738770]);
- lowTree(2.72,0,-3.82,.57,[0x83494a,0x9c6454,0xa96557]);
- lowTree(2.22,0,3.43,.55,[0x537052,0x718663]);
- gardenPlant(world,-2.35,0,3.33,.31,true);
- gardenPlant(world,3.61,0,1.54,.24);
- for(const [x,z,room,id] of [
-  [4.85,-4.80,'bamboo','bamboo-floor'],[5.19,-3.07,'bamboo','bamboo-doorway'],
-  [5.82,-6.13,'bamboo','rear-door'],[3.66,1.87,'yard','east-path'],
-  [-2.71,-3.55,'living','hall-west-path'],[2.47,-3.50,'living','hall-east-path'],
-  [5.17,5.62,'yard','entrance-floor'],[1.94,3.38,'yard','willow'],
-
+ const rest=gardenRest.pavilionSeat;
+ const seat=group(world,rest.x,0,rest.z);seat.userData={rest:'pavilionSeat'};targets.push(seat);
+ box(seat,0,.26,0,1.04,.08,.31,0xa48762);
+ box(seat,0,.45,.12,1.04,.22,.068,wood);
+ for(const x of [-.42,.42])box(seat,x,.12,0,.083,.24,.25,wood);
+ for(const [x,z,room,key] of [
+  [-7.05,-3.11,'living','hall-west-path'],[-2.43,-3.02,'living','hall-path'],
+  [-7.48,-1.10,'yard','arch-north'],[-7.37,2.65,'yard','arch-south'],
+  [-6.42,6.45,'yard','rock-court'],[.90,5.17,'yard','willow'],[7.04,7.08,'yard','entry-floor'],
+  [8.37,.98,'yard','east-path'],[3.14,-6.15,'bamboo','bamboo-floor'],
  ]){
-  box(world,x,.045,z,.23,.09,.23,0x555762);
-  lantern(x,.25,z,room,id);
+  box(world,x,.048,z,.23,.10,.23,0x64636d,false);
+  lantern(x,.26,z,room,key);
  }
- // Entrance tree, flowering bank and a willow with hanging boughs.
- lowTree(5.19,.01,5.26,.79,[0x3b5845,0x527053,0x7b805c]);
- const blossom=group(world,-3.96,.01,-3.75);
- beam(blossom,[0,0,0],[.18,1.68,.00],.068,0x51453e);
- for(let i=0;i<9;i++){
-  const angle=i*2.399,r=.37+(i%4)*.19;
-  const end=[.14+Math.cos(angle)*r,1.47+(i%5)*.19,Math.sin(angle)*r];
-  beam(blossom,[.06,.85+(i%3)*.23,0],end,.024,0x685348);
-  const canopy=gem(blossom,...end,.26,0x526e56,0);
-  canopy.scale.set(1.45,.48,1.05);
-  for(let j=0;j<5;j++){
-   const a=j*2.399+i;
-   const flower=gem(blossom,end[0]+Math.cos(a)*.22,end[1]+.06+random()*.10,end[2]+Math.sin(a)*.19,.065+random()*.045,j%2?0xd9c0bf:0xebdbc9,0);
-   flower.scale.set(1.13,.62,.95);
-  }
+ for(const [x,z,w] of [[gardenGate.x,gardenGate.z,1.20],[7.11,-6.66,.86]]){
+  for(const side of [-1,1])box(world,x+side*w*.50,1.02,z,.15,2.04,.21,wood);
+  box(world,x,2.05,z,w+.23,.14,.25,wood);
  }
 
- const willow=group(world,2.01,.01,3.07);
- beam(willow,[0,0,0],[-.24,1.97,.04],.085,0x5b493e);
- for(let i=0;i<13;i++){
-  const angle=i*2.399,x=Math.cos(angle)*(.49+i%4*.18),z=Math.sin(angle)*(.38+i%3*.19),y=1.79+random()*.56;
-  beam(willow,[-.19,1.63,.02],[x,y,z],.027,0x68543e);
-  for(let j=0;j<3;j++){
-   const tip=[x+j*.038,y-.48-random()*.46,z-j*.045];
-   beam(willow,[x*.88,y,z*.94],tip,.013,0x667345);
-   const leaves=gem(willow,tip[0],tip[1]+.23,tip[2],.25,[0x637548,0x526d4d,0x779056][(i+j)%3],0);
-   leaves.scale.set(.30,1.94,.47);leaves.rotation.z=x*.19;
+ function rockyPlant(x,z,size,i){
+  const stone=gem(world,x,.035,z,size*.64,[0x5e6574,0x777887,0x525c68][i%3],0);
+  stone.rotation.y=i*1.91;stone.scale.set(1.40,.79,.93);
+  if(i%3!==2)gardenPlant(world,x+.21,.014,z-.12,size*.73,i%4===0);
+ }
+ for(let i=0;i<pond.length;i++){
+  if(i%2)continue;
+  const [x,z]=pond[i];
+  if(gardenCrossings.some(c=>Math.abs(x-c.x)<c.w/2+.58&&Math.abs(z-c.z)<c.d/2+.46))continue;
+  if(layout.rooms.some(r=>Math.abs(x-r.x)<r.w/2+.16&&Math.abs(z-r.z)<r.d/2+.16))continue;
+  if(z<-2.64&&x>-6.3&&x<-2.4&&i%4===0)continue;
+  rockyPlant(x,z,.35+random()*.31,i);
+ }
+ for(const [i,x,z] of [[0,-6.05,6.10],[1,-8.49,-.43],[2,2.80,4.83],[3,8.77,.63]]){
+  for(let j=0;j<6;j++){
+   const a=j*2.4,r=.18+random()*.32;
+   const stone=gem(world,x+Math.cos(a)*r,.15+j*.12,z+Math.sin(a)*r,.28+random()*.27,0x73757e,0);
+   stone.scale.set(1.05,.79,.72);stone.rotation.y=i+j;
   }
  }
- // The setting continues the garden's white plaster, dark stone, bamboo and broadleaf canopy.
- for(const [x,z,size] of [[-8.2,-2.7,.92],[-7.10,-6.23,1.20],[-2.44,-7.34,1.15],
-  [1.31,-7.97,1.25],[7.88,-7.66,.99],[8.74,3.97,.80],[-7.35,4.6,.64]]){
-  lowTree(x,-.26,z,size,[0x304a47,0x3a5550,0x435c50]);
+ for(const [x,z,size] of [[-8.01,-4.44,.98],[-2.40,-4.39,.84],[-7.95,4.74,.84],
+  [9.27,-4.7,.91],[9.05,5.5,.72],[7.31,7.08,.69],[-6.7,-6.84,.81]]){
+  lowTree(x,.01,z,size,z<-3?[0x465548,0x677052,0x775350]:[0x3e5a53,0x556a53,0x737653]);
  }
- for(const [cx,cz] of [[-7.05,-.80],[-5.0,-6.84],[3.04,-8.12],[7.97,-3.8],[8.59,1.18]]){
+ function blossomTree(x,z){
+  const trunk=group(world,x,0,z);beam(trunk,[0,0,0],[.18,1.58,0],.075,0x59473f);
   for(let i=0;i<8;i++){
-   const x=cx+(random()-.5)*.83,z=cz+(random()-.5)*.67,h=1.3+random()*1.35;
-   const top=[x+(i%3-.8)*.13,h-.22,z+.12];
-   beam(world,[x,-.25,z],top,.017,0x5d7650);
-   for(const side of [-1,1]){
-    const leaf=gem(world,top[0]+side*.20,top[1]-.18,z+.12,.22,0x465e49,0);
-    leaf.scale.set(1.22,.19,.44);leaf.rotation.z=side*.21;
+   const a=i*2.399,r=.40+(i%3)*.27;
+   const end=[Math.cos(a)*r+.16,1.31+(i%5)*.18,Math.sin(a)*r];
+   beam(trunk,[.09,.89,0],end,.027,0x695245);
+   const crown=gem(trunk,...end,.29,0x4d6c51,0);crown.scale.y=.52;
+   for(let j=0;j<5;j++){
+    const angle=j*2.4+i;
+    const bloom=gem(trunk,end[0]+Math.cos(angle)*.27,end[1]+.10,end[2]+Math.sin(angle)*.23,
+     .088+random()*.05,j%2?0xe1bdb2:0xead9c6,0);
+    bloom.scale.y=.54;
    }
   }
  }
- for(const [x,z,w] of [[-6.40,-8.52,4.17],[1.43,-9.09,3.86]]){
-  box(world,x,.29,z,w,1.08,.19,0x747775,false);
-  box(world,x,.86,z,w+.18,.09,.32,0x303a4c,false);
- }
- // Irregular blue-gray flagstones lead along the front wall and connect to the gate apron.
- const stone=[0x5f6772,0x646c75,0x595f69,0x696e75].map(color=>material(color,.10,.48));
- for(let row=0;row<3;row++){
-  let edge=-25.5-(row%2)*.34;
-  while(edge<25.5){
-   const i=Math.floor(edge*2)+56;
-   const length=.61+random()*.24,z=8.29+row*.48+.055*Math.sin(i*.47);
-   const slab=box(world,edge+length/2,-.062-row*.029,z,length-.022,.10,.455,stone[(i+row*2)%4],false);
-   slab.receiveShadow=true;slab.rotation.y=(random()-.5)*.038;
-   edge+=length;
+ blossomTree(-7.31,5.84);
+ blossomTree(-5.36,-6.23);
+ const willow=group(world,3.36,0,4.85);
+ beam(willow,[0,0,0],[-.22,2.13,.10],.10,0x5f4e3f);
+ for(let i=0;i<16;i++){
+  const a=i*2.399,x=Math.cos(a)*(.49+i%4*.23),z=Math.sin(a)*(.32+i%3*.32),y=1.95+random()*.67;
+  beam(willow,[-.21,1.60,.05],[x,y,z],.027,0x6a5945);
+  for(let j=0;j<3;j++){
+   const end=[x+j*.045,y-.47-random()*.58,z-j*.052];
+   beam(willow,[x*.93,y,z],end,.011,0x66734c);
+   const leaf=gem(willow,end[0],end[1]+.21,end[2],.26,[0x5e7148,0x667e54,0x769052][(i+j)%3],0);
+   leaf.scale.set(.28,2.02,.38);leaf.rotation.z=x*.15;
   }
  }
- for(const [x,z,size] of [[-6.3,5.23,.44],[-5.0,6.12,.37],[-3.9,6.34,.50],[-2.5,6.03,.34],
-  [-.1,6.38,.36],[1.1,6.38,.41],[2.62,6.39,.37],[4.14,6.29,.34],[7.55,5.7,.45],[7.82,3.94,.38]]){
-  gardenPlant(world,x,-.17,z,size);
-  const rock=gem(world,x+.25,-.14,z+.09,size*.52,0x565d66,0);
-  rock.scale.set(1.2,.55,.84);
- }
- for(const [x,z,size] of [[5.86,-5.67,1.08],[6.18,-4.24,.82],[6.44,-1.03,.59],[6.61,.76,.49],[6.18,3.19,.68],[6.42,4.30,.55]]){
-  gardenPlant(world,x,0,z,size);
-  const rock=gem(world,x-.20,.14,z+.31,size*.47,0x6b7078,0);
-  rock.scale.set(1.11,.67,.83);
- }
- for(let i=0;i<14;i++){
-  const x=4.54+(i%7)*.13,z=-6.14+(i%4)*.17,h=1.55+random()*.95;
-  cylinder(world,x,h*.5,z,.016,.025,h,0x5f754b,6);
-  for(const side of [-1,1]){
-   beam(world,[x,h*.68,z],[x+side*.29,h*.81,z+.14],.012,0x526e44);
-   const leaves=gem(world,x+side*.25,h*.81,z+.14,.18,0x576e46,0);
-   leaves.scale.set(1.38,.14,.5);
+ for(const [cx,cz,count] of [[.95,-6.18,15],[3.30,-7.67,18],[5.85,-7.27,17],[9.90,-5.15,9],[-9.9,-2.23,9]]){
+  for(let i=0;i<count;i++){
+   const x=cx+(random()-.5)*1.32,z=cz+(random()-.5)*.89,h=1.36+random()*1.63;
+   const tip=[x+.19,h,z+.13];
+   beam(world,[x,0,z],tip,.017,0x658050);
+   for(const side of [-1,1]){
+    const leaf=gem(world,tip[0]+side*.22,h-.22,z+.14,.27,0x4e6c49,0);
+    leaf.scale.set(1.31,.14,.36);leaf.rotation.z=side*.18;
+   }
   }
  }
- // A recessed timber doorway reads against the pale wall of the bamboo annex.
- const rearDoor=group(world,5.28,0,-6.96);
- rearDoor.rotation.y=.13;
- box(rearDoor,0,.75,0,.52,1.47,.05,0x3d302b);
- box(rearDoor,0,.67,.033,.31,1.25,.021,0x272426);
- for(const side of [-1,1])box(rearDoor,side*.29,.76,.06,.082,1.51,.095,0x6d4e39);
- box(rearDoor,0,1.52,.06,.66,.10,.11,0x6d4e39);
- box(rearDoor,0,.035,.18,.66,.07,.31,0x8b8278);
- // Gate posts and a narrow door to the rear bamboo court.
- for(const [x,z,w] of [[gardenGate.x,gardenGate.z,1.04],[4.77,-3.04,1.38]]){
-  for(const side of [-1,1])box(world,x+side*w*.50,1.02,z,.13,2.04,.18,0x5e4135);
-  box(world,x,2.04,z,w+.17,.16,.23,0x4e3932);
+ for(const [x,z,size] of [[-10.48,-5.0,1.17],[-7.29,-8.71,1.31],[-.53,-8.71,1.21],
+  [8.89,-7.90,1.18],[11.22,-2.46,.91],[10.82,5.69,.78],[-10.21,6.85,.75]]){
+  lowTree(x,-.25,z,size,[0x304f4d,0x3a5b54,0x475f52]);
+ }
+ for(let i=0;i<24;i++){
+  const x=-8.84+i*.75,z=8.76+Math.sin(i*.61)*.30;
+  if(x>6.50)continue;
+  gardenPlant(world,x,-.18,z,.28+random()*.19,i%6===0);
+ }
+ const cascade=group(world,-7.43,0,.12);
+ cascade.rotation.y=-.61;
+ for(const [x,y,z,w,h,d] of [[0,.25,-.23,1.10,.51,.51],[.03,.13,.15,.90,.28,.47],[-.17,.06,.53,.73,.12,.51]]){
+  box(cascade,x,y,z,w,h,d,0x606976,false);
+ }
+ const runnel=material(0x638e99,.18,.34);
+ for(const [y,z,w,h,d] of [[.512,-.14,.47,.026,.47],[.40,.123,.40,.24,.033],[.287,.26,.41,.026,.37],[.21,.463,.31,.15,.039],[.117,.57,.37,.04,.35]]){
+  box(cascade,0,y,z,w,h,d,runnel,false);
+ }
+ const foamMaterial=new T.MeshBasicMaterial({color:0xa9d2da,transparent:true,opacity:.17,depthWrite:false});
+ const foam=[];
+ for(let i=0;i<9;i++){
+  const dot=mesh(cascade,new T.CircleGeometry(.036+i%3*.013,9),foamMaterial,(i%5-2)*.084,-.081,.76,false);
+  dot.rotation.x=-Math.PI/2;dot.renderOrder=2;foam.push(dot);
+ }
+ for(const [x,z,size] of [[-7.58,6.37,.48],[-5.20,6.63,.42],[-4.84,4.60,.31],[-2.95,6.75,.33],
+  [.26,6.31,.39],[2.14,5.97,.46],[5.08,5.19,.47],[7.40,1.87,.39],[7.42,-1.50,.38],[5.28,-3.64,.31],
+  [-2.0,-3.34,.38],[-6.71,-2.73,.31]]){
+  gardenPlant(world,x,.015,z,size,true);
+  gardenPlant(world,x+.22,.014,z+.19,size*.68);
+ }
+ const pads=material(0x496f58);
+ for(let i=0;i<18;i++){
+  const a=i*2.399,r=.18+Math.sqrt(i)*.19;
+  const x=-5.27+Math.cos(a)*r,z=.87+Math.sin(a)*r;
+  if(!inPond(x,z))continue;
+  const leaf=cylinder(world,x,-.079,z,.101+random()*.071,.10,.013,pads,7);
+  leaf.scale.z=.83;
+  if(i%5===0)gem(world,x,-.055,z,.067,0xb18596,0).scale.y=.51;
  }
 
- // Low cambered bridge, crossing the inlet parallel to the outer stone path.
- const bridge=gardenBridge,deck=group(world,bridge.x,0,bridge.z);
- deck.userData={surface:'floor',room:'yard',area:bridge.id,baseY:0,placeName:bridge.name};
- targets.push(deck);
- const segments=12,step=bridge.d/segments;
- for(let i=0;i<segments;i++){
-  const z=-bridge.d/2+(i+.5)*step;
-  const y=gardenBridgeHeight(z+bridge.z);
-  const slope=(gardenBridgeHeight(z+bridge.z+step/2)-gardenBridgeHeight(z+bridge.z-step/2))/step;
-  const slab=box(deck,0,y-.087,z,bridge.w,.168,step+.011,[0x929091,0x9c9894,0x8d8a89][i%3],false);
-  slab.rotation.x=-Math.atan(slope);slab.receiveShadow=true;
+ function buildCrossing(c){
+  const arch=c.id==='bridge';
+  const along=c.axis==='x'?c.w:c.d,wide=c.axis==='x'?c.d:c.w;
+  const deck=group(world,c.x,0,c.z);deck.rotation.y=c.axis==='x'?Math.PI/2:0;
+  deck.userData={surface:'floor',room:'yard',area:c.id,baseY:0,placeName:c.name};
+  targets.push(deck);
+  const segments=arch?16:8,step=along/segments;
+  const height=offset=>c.axis==='x'?crossingHeight(c,c.x+offset,c.z):crossingHeight(c,c.x,c.z+offset);
+  for(let i=0;i<segments;i++){
+   const z=-along/2+(i+.5)*step,y=height(z);
+   const slab=box(deck,0,y-.083,z,wide*(arch?1:1+(i%3)*.037),.159,
+    step+(arch?.018:-.036),[0x929296,0x9c9994,0x81838b][i%3],false);
+   slab.receiveShadow=true;
+   if(!arch){slab.rotation.y=(i%3-1)*.049;continue;}
+   const slope=(height(z+step/2)-height(z-step/2))/step;slab.rotation.x=-Math.atan(slope);
+   for(const side of [-1,1]){
+    const curb=box(deck,side*wide*.46,y+.039,z,.089,.085,step+.018,0xb1a79a,false);
+    curb.rotation.x=slab.rotation.x;
+   }
+  }
+  if(!arch)return;
+  const archWall=new T.Shape();
+  archWall.moveTo(-along/2,-.103);
+  for(let i=0;i<=20;i++){
+   const z=(i/20-.5)*along;
+   archWall.lineTo(z,height(z)-.092);
+  }
+  archWall.lineTo(along/2,-.103);
+  for(let i=20;i>=0;i--){
+   const z=(i/20-.5)*along;
+   archWall.lineTo(z,-.103+.46*Math.sqrt(Math.max(0,1-(z/(along*.425))**2)));
+  }
+  archWall.closePath();
+  const archProfile=new T.ExtrudeGeometry(archWall,{depth:.11,bevelEnabled:false});
   for(const side of [-1,1]){
-   const curb=box(deck,bridge.w*.475*side,y+.036,z,.075,.075,step+.021,0xa19c95,false);
-   curb.rotation.x=slab.rotation.x;
+   const spandrel=mesh(deck,archProfile,material(0x85828a),side*wide*.45+.055,0,0,false);
+   spandrel.rotation.y=-Math.PI/2;
+  }
+  for(const side of [-1,1]){
+   const rail=[];
+   for(let i=0;i<5;i++){
+    const z=(i/4-.5)*(along-.17),y=height(z),x=side*wide*.46;
+    box(deck,x,y+.118,z,.084,.245,.084,0xb4a795,false);
+    rail.push([x,y+.190,z]);
+   }
+   for(let i=1;i<rail.length;i++)beam(deck,rail[i-1],rail[i],.027,0xa79b8c);
+   for(const z of [-along/2+.16,along/2-.16])box(deck,0,-.053,z,wide+.08,.265,.32,0x66636b);
   }
  }
- for(const z of [-1.04,1.04])box(deck,0,-.054,z,bridge.w+.10,.25,.25,0x64636b);
- for(const side of [-1,1]){
-  const g=group(world,bridge.x+side*.40,0,bridge.z);
-  for(const z of [-.95,0,.95])box(g,0,gardenBridgeHeight(bridge.z+z)+.087,z,.093,.175,.093,0xa7a096);
- }
- // Low plants and stones break up the straight foreground edge.
- for(let i=0;i<18;i++){
-  const x=-4.35+i*.47,z=4.78+Math.sin(i*1.8)*.23;
-  gardenPlant(world,x,.015,z,.22+random()*.17,i%4===1);
-  if(i%3!==1){
-   const stone=gem(world,x+.15,.06,z+.08,.16+random()*.11,0x626773,0);
-   stone.scale.set(1.23,.65,.83);
-  }
- }
- for(const [x,z,size] of [[-3.7,3.25,.44],[-3.0,3.78,.37],[-1.7,4.56,.35],[2.45,2.88,.35],[4.94,1.35,.50],[5.12,-.83,.39],[2.63,-3.32,.42]]){
-  gardenPlant(world,x,.02,z,size,true);
-  gardenPlant(world,x+.26,.01,z+.17,size*.74);
- }
+ gardenCrossings.forEach(buildCrossing);
  const glints=[];
- for(const [x,z,id,room] of [[.98,-2.90,'hall-main','living'],[-3.18,-.33,'pavilion','pavilion'],[2.50,-2.16,'hall-east-path','living']]){
+ for(const [x,z,id,room] of [[-4.47,-2.58,'hall-main','living'],[5.60,1.07,'pavilion','pavilion'],[1.98,-3.83,'gallery-1','gallery'],[-6.95,.94,'arch-south','yard']]){
   for(let i=0;i<17;i++){
    const pz=z+i*.11,px=x+Math.sin(i*2.7)*.12;
    if(!inPond(px,pz))continue;
@@ -311,7 +309,7 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
    glints.push({mark,id,room});
   }
  }
- const rippleSites=[[-1.9,-1.3],[-.3,-1.8],[1.37,-1.20],[-1.35,.79],[.31,.66],[1.61,1.59],[-2.19,1.88],[.44,2.43]];
+ const rippleSites=[[-4.5,-1.8],[-2.1,-2.3],[.4,-2.67],[3.2,-2.9],[4.6,-1.2],[-1.35,.79],[.31,.66],[1.61,1.59],[-3.41,2.17],[.44,2.43],[3.64,2.62],[-2.93,5.91]];
  const rings=rippleSites.filter(([x,z])=>inPond(x,z)).map(([x,z])=>{
   const mat=new T.MeshBasicMaterial({color:0x9dc5d7,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide});
   const ring=mesh(world,new T.RingGeometry(.94,1,26),mat,x,-.085,z,false);
@@ -320,6 +318,7 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
  });
  return (clock,rainAmount,isLit,warmth,listener)=>{
   swimKoi(clock);
+  foam.forEach((dot,i)=>{dot.position.z=.70+((clock*.39+i*.127)%1)*.41;});
   for(const {tiles,zone} of roofs)tiles.visible=zone==='yard'||listener.room!==zone;
 
   glints.forEach(({mark,id,room},i)=>{

@@ -362,6 +362,7 @@ function appliance(ctx,kind){
     level:(kind==='fountain'?.075:.043)+random()*.08,decay:50+random()*105,
    });
   }
+  if(kind==='fountain')for(let i=0;i<out.length;i++)out[i]*=.68;
  },{loop:true});
 }
 function vinyl(ctx){

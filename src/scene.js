@@ -4,13 +4,13 @@ import {weatherProfiles} from './weather.js';
 import {lightingAt} from './time.js';
 import {groundAt,walkable} from './walk.js';
 import {furnishGarden} from './garden-scene.js';
-import {inPond} from './garden-layout.js';
+import {gardenCrossings,gardenRest,inPond} from './garden-layout.js';
 import {furnishApartment} from './apartment-scene.js';
 const world=new T.Scene();
 world.fog=new T.FogExp2(0x526775,0);
 const camera=new T.OrthographicCamera();
-camera.position.set(...(isGarden?[11.12,16.7,22.17]:isApartment?[-7.5,14,22]:[10,11,15]));
-camera.lookAt(...(isGarden?[1.09,.38,.60]:isApartment?[.45,.64,2.25]:[-.27,.65,-.26]));
+camera.position.set(...(isGarden?[9.3,23.8,30]:isApartment?[-7.5,14,22]:[10,11,15]));
+camera.lookAt(...(isGarden?[.42,.36,.63]:isApartment?[.45,.64,2.25]:[-.27,.65,-.26]));
 const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
 const host=document.querySelector('#scene');
 host.append(renderer.domElement);
@@ -652,12 +652,12 @@ function lowLamp(x,y,z){
  cylinder(world,x,y+.68,z,.12,.095,.04,ink,8);
 }
 for(const land of layout.outdoorAreas){
- if(isGarden&&land.id==='bridge')continue;
+ if(isGarden&&gardenCrossings.includes(land))continue;
  const {id,name,room,x,z,w,d,y}=land;
  const root=group(world,x,y,z);root.userData={surface:'floor',room,area:id,baseY:y,placeName:name};targets.push(root);
  const edgeColor={path:0x415748,garden:0x384f43,grove:0x344c43}[id]??0x3d5748;
  const floorColor=isGarden?0x75767a:{path:0x4d6252,garden:0x526550,grove:0x3b554b,court:0x77736b,entry:0x706f67,sidepark:0x53684f}[id]??(id==='verge'?0x54704e:0x43604c);
- if(!isGarden||id!=='east')box(root,0,-.07,0,w,.13,d,edgeColor,false).receiveShadow=true;
+ if(!isGarden)box(root,0,-.07,0,w,.13,d,edgeColor,false).receiveShadow=true;
  const rows=Math.ceil(d/.47),cols=Math.ceil(w/.55);
  if(isGarden&&id==='east'){
   // A curved run of pavers marks the route; the shared floor remains its pick surface.
@@ -678,7 +678,9 @@ for(const land of layout.outdoorAreas){
  const gardenTile=isGarden?material(floorColor,0,.78):null;
  for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){
   const c=new T.Color(floorColor).multiplyScalar(.83+random()*.27);
-  const tile=gardenTile?material([0x74757c,0x777981,0x6e717a,0x7c7c82][(i*5+j*7)%4]):new T.MeshStandardMaterial({color:c,map:land.surface==='stone'?null:lawnMap,roughness:.94});
+  const tx=(j+.5)/cols*w-w*.5,tz=(i+.5)/rows*d-d*.5;
+  if(isGarden&&inPond(x+tx,z+tz))continue;
+  const tile=gardenTile?material((id==='entry'?[0x8a8281,0x918984,0x857e80,0x978d86]:[0x74757c,0x777981,0x6e717a,0x7c7c82])[(i*5+j*7)%4]):new T.MeshStandardMaterial({color:c,map:land.surface==='stone'?null:lawnMap,roughness:.94});
   if(!gardenTile)outsideTiles.push([tile,c]);
   box(root,(j+.5)/cols*w-w*.5,-.008,(i+.5)/rows*d-d*.5,w/cols-.017,.015,d/rows-.017,tile,false).receiveShadow=true;
  }
@@ -1404,14 +1406,14 @@ function rainfall(count,site,opacity){
  };
 }
 const yardRain=rainfall(116,()=>isGarden?
- ({x:-2.50+random()*4.75,z:-2.70+random()*5.05,y:-.08}):isApartment?
+ ({x:-5.10+random()*10.1,z:-3.25+random()*7.1,y:-.08}):isApartment?
  ({x:7.25+random()*4.84,z:.08+random()*4.09,y:.019}):
  ({x:-4.95+random()*3.84,z:.12+random()*3.88,y:.014}),.39);
 const outsideRain=rainfall(320,()=>{
  const side=random();
  if(isGarden){
-  const x=side<.55?3.15+random()*2.60:-5.8+random()*11.6;
-  const z=side<.55?-3+random()*7.4:3.35+random()*3.7;
+  const x=side<.55?5.8+random()*3.7:-9.2+random()*18.4;
+  const z=side<.55?-6+random()*13.6:4.15+random()*4.90;
   return {x,z,y:.02};
  }
  if(isApartment){
@@ -1521,7 +1523,7 @@ for(const [x,y,z,w,d,turn] of (!isCottage?[]:[
 function resize(){
  const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;
  const aspect=w/h;
- const viewHeight=isGarden?Math.max(13.85,17.55/aspect):isApartment?Math.max(15.0,25.5/aspect):Math.max(12.1,17.0/aspect);
+ const viewHeight=isGarden?Math.max(18.15,23.75/aspect):isApartment?Math.max(15.0,25.5/aspect):Math.max(12.1,17.0/aspect);
  camera.left=-viewHeight*aspect/2;camera.right=-camera.left;
  camera.top=viewHeight/2;camera.bottom=-camera.top;camera.near=.1;camera.far=60;
  camera.updateProjectionMatrix();renderer.setSize(w,h);
@@ -1668,7 +1670,7 @@ export function pick(event,placement,kind,angle=0){
    return {...d,object:root,x:hit.point.x,y:hit.point.y,z:hit.point.z};
   }
   if(d.surface!=='floor')continue;
-  if(isGarden&&d.area==='bridge')return {invalid:'请把物品放在桥外，留出通行空间。'};
+  if(isGarden&&gardenCrossings.some(c=>c.id===d.area))return {invalid:'请把物品放在桥外，留出通行空间。'};
   if(surface==='outdoor'&&!outdoorRoom(d.room))return {invalid:'这个物品要放在屋外，可以点草坪或街边。'};
   const def=d.area===openGround.id?openGround:d.area?layout.outdoorAreas.find(r=>r.id===d.area):layout.rooms.find(r=>r.id===d.room);
   const x=T.MathUtils.clamp(hit.point.x,def.x-def.w/2+.12,def.x+def.w/2-.12);
@@ -1718,7 +1720,7 @@ for(const room of layout.rooms){
  const label=badge(roomNames[room.id],'room-tag',()=>canvas.dispatchEvent(new CustomEvent('listen-room',{detail:room.id})));
  label.dataset.room=room.id;labels.set(room.id,label);
 }
-const outsideLabels=(isGarden?layout.outdoorAreas.filter(area=>['entry','east','lane','bridge'].includes(area.id)):[...layout.outdoorAreas,streetPoint]).map(area=>({
+const outsideLabels=(isGarden?layout.outdoorAreas.filter(area=>['entry','lane','bridge','stepping','rock-court'].includes(area.id)):[...layout.outdoorAreas,streetPoint]).map(area=>({
  area,el:badge(area.name,'room-tag outdoor-tag',()=>canvas.dispatchEvent(new CustomEvent('listen-room',{detail:area.id}))),
 }));
 const seatLabel=isGarden?badge('坐下听雨','room-tag pavilion-seat-tag',()=>canvas.dispatchEvent(new CustomEvent('garden-rest'))):null;
@@ -1900,7 +1902,7 @@ export function animate(getState,onHit,onActivity,onMove){
    el.classList.toggle('current',listener.placeName===area.name);
    positionBadge(el,area.x,area.y+.035,area.z+((isApartment||isGarden)?0:area.id==='grove'?.61:area.id==='garden'?-.63:area.id==='street'?-.23:area.id==='verge'||area.id==='sideyard'?0:.75));
   }
-  if(seatLabel)positionBadge(seatLabel,-3.10,.51,.49);
+  if(seatLabel)positionBadge(seatLabel,gardenRest.pavilionSeat.x,.48,gardenRest.pavilionSeat.z+.16);
   const item=state.items.get(selected);
   placedLabel.hidden=!item||detached.has(item.kind);
   if(!placedLabel.hidden){
