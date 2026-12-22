@@ -1,41 +1,52 @@
+import {addGardenPlanting,addGardenBamboo} from './garden-foliage.js';
+import {configureGardenWater} from './garden-water.js';
 import {addKoi} from './garden-koi.js';
-import {pond,inPond,gardenCrossings,crossingHeight,gardenRest,gardenOutline,gardenGate} from './garden-layout.js';
+import {pond,inPond,gardenCrossings,crossingHeight,gardenRest,gardenOutline,insideGarden} from './garden-layout.js';
 
 export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,material,targets,lantern,lowTree,gardenPlant,fixture,glow,lightTarget,random}){
- const wood=0x49372e,roof=0x343e53;
+ const wood=0x584036,roof=0x414f67;
  const outline=new T.Shape(pond.map(([x,z])=>new T.Vector2(x,-z)));
  const waterSurface=new T.MeshStandardMaterial({
-  color:0x2b5963,roughness:.29,metalness:.08,transparent:true,opacity:.61,depthWrite:false,
+  color:0x456d70,roughness:.31,metalness:.04,transparent:true,opacity:.65,depthWrite:false,
  });
+ const updateWater=configureGardenWater(T,waterSurface);
  const water=mesh(world,new T.ShapeGeometry(outline),waterSurface,0,-.09,0,false);
  water.renderOrder=1;
- const poolBed=mesh(world,new T.ShapeGeometry(outline),material(0x1b3d43),0,-.257,0,false);
+ const poolBed=mesh(world,new T.ShapeGeometry(outline),material(0x254650),0,-.257,0,false);
  poolBed.rotation.x=-Math.PI/2;
  const swimKoi=addKoi({T,world,group,mesh});
  water.rotation.x=-Math.PI/2;
  water.receiveShadow=true;
  const bank=new T.Shape(gardenOutline.map(([x,z])=>new T.Vector2(x,-z)));
  bank.holes.push(new T.Path(pond.map(([x,z])=>new T.Vector2(x,-z))));
- const terrain=mesh(world,new T.ShapeGeometry(bank),material(0x41564e,0,.94),0,-.028,0,false);
+ const terrain=mesh(world,new T.ShapeGeometry(bank),material(0x37584e,0,.90),0,-.028,0,false);
  terrain.rotation.x=-Math.PI/2;
  terrain.receiveShadow=true;
 
  const roofs=[];
+ addGardenPlanting({T,world,pond,inPond,layout,gardenCrossings,insideGarden,random});
  function canopy(x,z,w,d,height,zone,key,angleY=0,hipped=false){
   const frame=group(world,x,0,z);
   frame.rotation.y=angleY;
   const postXs=w>3.5?[-w/2+.13,-w/6,w/6,w/2-.13]:[-w/2+.13,w/2-.13];
-  for(const dx of postXs)for(const dz of [-d/2+.13,d/2-.13])
-   box(frame,dx,height*.5,dz,.115,height,.115,wood);
+  for(const dx of postXs)for(const dz of [-d/2+.13,d/2-.13]){
+   box(frame,dx,height*.5,dz,.122,height,.122,wood);
+   box(frame,dx,.074,dz,.20,.148,.20,0x8b837a,false);
+   box(frame,dx,height-.19,dz,.21,.12,.17,0x795847,false);
+  }
+  for(const dz of [-d/2+.11,d/2-.11]){
+   box(frame,0,height-.135,dz,w,.15,.144,0x52392e,false);
+   box(frame,0,height-.067,dz,w+.074,.054,.164,0x80614f,false);
+  }
   const tiles=group(frame);
   roofs.push({tiles,zone});
   const halfWidth=w/2+.19,halfDepth=d/2+.21;
   const rise=hipped?.72:Math.min(.55,d*.33);
   const ridge=hipped?.20:halfWidth;
-  const profile=[0,.30,.62,1];
+  const profile=[0,.28,.55,.79,1];
   function point(side,t,u){
    const along=(ridge+(halfWidth-ridge)*t)*u;
-   const lift=.14*t**4*Math.abs(u)**5;
+   const lift=(hipped?.25:.15)*t**4*Math.abs(u)**5;
    const y=height+rise*(1-t)**1.55+lift;
    if(side<2)return [along,y,(side===0?1:-1)*t*halfDepth];
    return [(side===2?1:-1)*(ridge+(halfWidth-ridge)*t),y,u*t*halfDepth];
@@ -59,7 +70,7 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
     const u=-1+2*j/strips;
     for(let i=1;i<profile.length;i++){
      const a=point(side,profile[i-1],u),b=point(side,profile[i],u);
-     beam(tiles,[a[0],a[1]+.018,a[2]],[b[0],b[1]+.018,b[2]],.023,j%4===0?0x49566b:0x3a455b);
+     beam(tiles,[a[0],a[1]+.018,a[2]],[b[0],b[1]+.018,b[2]],.023,j%4===0?0x485770:0x3f4c64);
     }
    }
    beam(tiles,point(side,1,-1),point(side,1,1),.043,0x465063);
@@ -78,7 +89,8 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
   [8.73,2.16,2.56,Math.PI/2+.21],[8.14,4.56,2.95,Math.PI/2+.26],
  ];
  fold.forEach(([x,z,w,angle],i)=>canopy(x,z,w,1.16,1.94,i<5?'gallery':'yard','gallery-'+i,angle));
- canopy(gardenGate.x,gardenGate.z,1.66,1.17,2.30,'yard','entrance-wall');
+ const entryPortal={x:9.25,z:6.49};
+ canopy(entryPortal.x,entryPortal.z,1.20,.93,2.18,'yard','entrance-wall',-.11);
  canopy(-5.52,-6.70,2.0,1.07,1.92,'yard','back-yard',-.12);
  canopy(6.94,-6.55,1.5,1.05,1.91,'bamboo','bamboo-door',-.27);
 
@@ -108,7 +120,25 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
  for(let i=0;i<4;i++)box(world,-4.60,.018+i*.022,-2.69-i*.13,2.68-i*.13,.034+i*.045,.23,0x8d888a,false);
  box(world,-4.60,1.24,-5.53,1.56,.70,.051,0xd2b283,false);
  box(world,-4.34,1.24,-5.495,.94,.082,.035,0x8d765e,false);
+ for(const x of [-6.70,-5.89,-3.57,-2.77]){
+  box(world,x,.24,-4.12,.69,.40,.055,0x684c3d,false);
+  box(world,x,.447,-4.105,.69,.056,.068,0x836049,false);
+ }
+ for(const x of [-6.96,-5.23,-4.08,-2.33]){
+  box(world,x,.121,-3.03,.11,.27,.12,0xa49c91,false);
+  if(x<-5||x>-4.1)box(world,x+.12,.26,-3.04,.23,.058,.084,0xa49c91,false);
+ }
  windowLantern(7.47,1.08,6.57,.53,.53,0,'yard','entry-window');
+ for(const [x,z] of [[.61,-5.35],[1.93,-5.36],[3.05,-5.31],[4.78,-5.46],[5.92,-5.50]]){
+  const screen=group(world,x,0,z);
+  for(const side of [-1,1]){
+   box(screen,side*.43,.83,0,.10,1.28,.11,wood,false);
+   box(screen,side*.31,1.05,0,.11,.82,.05,0x8e7767,false);
+  }
+  const frame=mesh(screen,new T.RingGeometry(.29,.365,14),material(0x9b8c77),0,1.035,.007,false);
+  frame.material=frame.material.clone();frame.material.side=T.DoubleSide;
+  box(screen,0,.33,0,.79,.34,.087,0x765646,false);
+ }
  for(const [x,z,w,d] of [[5.41,.30,.07,1.88],[6.43,-.64,1.93,.07],[6.43,1.30,1.98,.07]]){
   for(const y of [.16,.50])box(world,x,y,z,w,.059,d,wood,false);
   for(const off of [-.74,-.36,0,.36,.74]){
@@ -139,11 +169,21 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
   box(world,x,.048,z,.23,.10,.23,0x64636d,false);
   lantern(x,.26,z,room,key);
  }
- for(const [x,z,w] of [[gardenGate.x,gardenGate.z,1.20],[7.11,-6.66,.86]]){
+ for(const [x,z,w] of [[entryPortal.x,entryPortal.z,.99],[7.11,-6.66,.86]]){
   for(const side of [-1,1])box(world,x+side*w*.50,1.02,z,.15,2.04,.21,wood);
   box(world,x,2.05,z,w+.23,.14,.25,wood);
  }
 
+ // Stoneware planter and a small shaped tree frame the open entrance court.
+ const bonsai=group(world,6.84,0,7.28);
+ box(bonsai,0,.045,0,.48,.09,.36,0x716861,false);
+ box(bonsai,0,.143,0,.39,.14,.28,0x6d5a49,false);
+ beam(bonsai,[0,.18,0],[-.078,.62,.058],.043,0x674937);
+ for(const [x,y,z,scale] of [[-.20,.68,.02,.20],[.11,.82,-.04,.19],[-.08,.97,.03,.15]]){
+  beam(bonsai,[-.06,.47,.02],[x,y,z],.019,0x6d4f39);
+  const leaves=gem(bonsai,x,y,z,scale,0x5b7151,1);
+  leaves.scale.set(1.26,.50,.78);
+ }
  function rockyPlant(x,z,size,i){
   const stone=gem(world,x,.035,z,size*.64,[0x5e6574,0x777887,0x525c68][i%3],0);
   stone.rotation.y=i*1.91;stone.scale.set(1.40,.79,.93);
@@ -185,6 +225,17 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
  }
  blossomTree(-7.31,5.84);
  blossomTree(-5.36,-6.23);
+ for(const [x,z,size] of [[-2.44,-3.52,.75],[-7.85,-2.95,.78],[1.32,-6.89,1.04],[7.26,-4.43,.75],[9.48,5.16,.80]]){
+  const tree=group(world,x,0,z);
+  beam(tree,[0,0,0],[-.12,1.43*size,.06],.08*size,0x584639);
+  for(let i=0;i<9;i++){
+   const a=i*2.399,k=.24+(i%4)*.21;
+   const tip=[Math.cos(a)*k*size,(1.2+(i%5)*.17)*size,Math.sin(a)*k*size];
+   beam(tree,[-.09,.68*size,.04],tip,.025*size,0x60483e);
+   const crown=gem(tree,...tip,(.31+random()*.13)*size,z>-4&&x<0?[0x8c554b,0x9c6256,0x724839][i%3]:[0x4a6a55,0x5b755c,0x3e5e51][i%3],1);
+   crown.scale.set(1.37,.63,1.04);
+  }
+ }
  const willow=group(world,3.36,0,4.85);
  beam(willow,[0,0,0],[-.22,2.13,.10],.10,0x5f4e3f);
  for(let i=0;i<16;i++){
@@ -197,17 +248,7 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
    leaf.scale.set(.28,2.02,.38);leaf.rotation.z=x*.15;
   }
  }
- for(const [cx,cz,count] of [[.95,-6.18,15],[3.30,-7.67,18],[5.85,-7.27,17],[9.90,-5.15,9],[-9.9,-2.23,9]]){
-  for(let i=0;i<count;i++){
-   const x=cx+(random()-.5)*1.32,z=cz+(random()-.5)*.89,h=1.36+random()*1.63;
-   const tip=[x+.19,h,z+.13];
-   beam(world,[x,0,z],tip,.017,0x658050);
-   for(const side of [-1,1]){
-    const leaf=gem(world,tip[0]+side*.22,h-.22,z+.14,.27,0x4e6c49,0);
-    leaf.scale.set(1.31,.14,.36);leaf.rotation.z=side*.18;
-   }
-  }
- }
+ addGardenBamboo({T,world,beam,random});
  for(const [x,z,size] of [[-10.48,-5.0,1.17],[-7.29,-8.71,1.31],[-.53,-8.71,1.21],
   [8.89,-7.90,1.18],[11.22,-2.46,.91],[10.82,5.69,.78],[-10.21,6.85,.75]]){
   lowTree(x,-.25,z,size,[0x304f4d,0x3a5b54,0x475f52]);
@@ -318,13 +359,14 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
  });
  return (clock,rainAmount,isLit,warmth,listener)=>{
   swimKoi(clock);
+  updateWater(clock,rainAmount,isLit,warmth);
   foam.forEach((dot,i)=>{dot.position.z=.70+((clock*.39+i*.127)%1)*.41;});
   for(const {tiles,zone} of roofs)tiles.visible=zone==='yard'||listener.room!==zone;
 
   glints.forEach(({mark,id,room},i)=>{
    const wave=Math.sin(clock*2.6+i*1.9);
    mark.scale.x=1+wave*.29;
-   mark.material.opacity=isLit(id,room)?(.34+wave*.11)*(1-(i%17)*.041)*(.45+.55*warmth):0;
+   mark.material.opacity=isLit(id,room)?(.21+wave*.09)*(1-(i%17)*.041)*(.45+.55*warmth):0;
   });
   rings.forEach((ring,i)=>{
    const phase=(clock*.81+i*.381)%1;

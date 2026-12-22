@@ -116,6 +116,7 @@ export const gardenObstacles=[
  ...garden.walls.map(({x,z,length,angle})=>({x,z,w:length,d:.17,angle})),
  {x:6.49,z:1.00,w:1.04,d:.33},{x:-6.06,z:6.05,w:1.06,d:.90},
  {x:-8.45,z:-.39,w:.78,d:.80},{x:2.75,z:4.83,w:.47,d:.50},
+ {x:6.84,z:7.28,w:.48,d:.36},{x:9.745,z:6.49,w:.15,d:.21},
 ];
 export function inPond(x,z){
  if(crossingAt(x,z)||garden.rooms.some(r=>Math.abs(x-r.x)<=r.w/2&&Math.abs(z-r.z)<=r.d/2))return false;

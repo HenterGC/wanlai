@@ -20,7 +20,7 @@ renderer.shadowMap.enabled=true;
 renderer.shadowMap.autoUpdate=!isGarden;
 renderer.shadowMap.type=T.PCFShadowMap;
 renderer.toneMapping=T.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.20;
+renderer.toneMappingExposure=isGarden?1.32:1.20;
 const ambient=new T.HemisphereLight(0x94bfff,0x55506a,1.31);
 world.add(ambient);
 const moon=new T.DirectionalLight(0x90b4ff,1.75);
@@ -1785,7 +1785,7 @@ export function animate(getState,onHit,onActivity,onMove){
   const flashAge=weather==='storm'?clock-(visibleFlash??-10):10;
   const lightning=flashAge<.42?(.76*Math.exp(-flashAge*22)+.53*Math.exp(-Math.abs(flashAge-.17)*39))*2.7:0;
   moon.intensity=T.MathUtils.lerp(moon.intensity,strength*profile.shade,mix*.38)+lightning*mix*.7;
-  ambient.intensity=T.MathUtils.lerp(ambient.intensity,lightFill,mix*.38);
+  ambient.intensity=T.MathUtils.lerp(ambient.intensity,isGarden?lightFill*1.14:lightFill,mix*.38);
   groundMaterial.color.lerp(groundTint.copy(a.ground).lerp(b.ground,progress).lerp(frost,snowDepth*.28).multiplyScalar(1-Math.min(1,rainAmount)*.24),mix*.35);
   for(const [l,power,dayFactor,zone,id] of warm){
    const key=typeof zone==='function'?zone():zone;
