@@ -1,5 +1,32 @@
 const area=(id,name,x,z,w,d,surface='stone')=>({id,name,room:'yard',x,z,w,d,y:0,surface});
 const wall=(id,name,x,z,length,axis,h)=>({id,name,x,z,length,axis,h,color:0xd2c8bd});
+// Perimeter control points run clockwise from the back-left corner.
+export const gardenOutline=[
+ [-6.05,-5.54],[1.86,-5.60],[2.87,-6.75],[5.82,-7.14],[5.88,-6.61],
+ [6.97,-6.48],[6.27,-3.04],[7.49,1.40],[6.90,5.12],[6.46,6.93],
+ [5.95,7.10],[4.72,7.10],[4.55,5.86],[-4.32,5.42],[-4.39,4.86],[-6.03,4.55],
+];
+const edgeNames=[
+ '后园横墙','竹庭斜肩','竹庭后墙','竹庭墙阶','竹庭短墙','竹庭东侧斜墙',
+ '东岸花窗墙','东南斜墙','小院外墙','入口短垣',null,'入口回墙',
+ '临街长墙','西南墙阶','廊口短墙','西侧园墙',
+];
+const heights=[1.92,1.81,2.02,1.69,1.72,1.72,1.73,1.58,1.39,1.28,0,1.1,1.08,1.35,1.39,1.94];
+function wallBetween(id,name,a,b,h){
+ const dx=b[0]-a[0],dz=b[1]-a[1];
+ return {...wall(id,name,(a[0]+b[0])/2,(a[1]+b[1])/2,Math.hypot(dx,dz),'x',h),angle:Math.atan2(-dz,dx)};
+}
+const perimeter=gardenOutline.flatMap((a,i)=>edgeNames[i]?
+ [wallBetween('perimeter-'+i,edgeNames[i],a,gardenOutline[(i+1)%gardenOutline.length],heights[i])]:[]);
+export const gardenGate={x:5.34,z:6.81};
+export function insideGarden(x,z){
+ let inside=false;
+ for(let i=0,j=gardenOutline.length-1;i<gardenOutline.length;j=i++){
+  const [ax,az]=gardenOutline[i],[bx,bz]=gardenOutline[j];
+  if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)inside=!inside;
+ }
+ return inside;
+}
 const shore=[
  [-3.75,-2.93],[-2.65,-3.43],[.55,-3.30],[2.34,-2.75],[3.15,-1.75],
  [4.18,-1.32],[4.61,-.97],[4.45,-.56],[3.23,-.32],[3.04,.80],[2.85,1.98],[1.52,3.22],
@@ -19,8 +46,11 @@ export const garden={
  name:'苏州园林',spawn:'yard',
  outdoorGround:{...area('surroundings','园外',0,0,54,54,'grass'),y:-.28},
  outdoorAreas:[
-  area('lane','园外石巷',0,6.42,13,1.5),
-  area('entry','入口小院',4.70,4.69,2.54,1.62),
+  area('lane','园外石巷',.20,7.68,15.8,1.01),
+  area('entry','入口小院',5.71,5.50,1.85,2.72),
+  area('gate-apron','门前石阶',5.36,7.10,1.08,1.11),
+  area('bamboo-back','竹庭石径',5.29,-5.72,1.67,1.45),
+  area('east-grove','东岸外弯',5.53,.49,.76,4.60),
   area('south','南岸石径',-.37,4.11,7.83,.83),
   area('east','叠石小径',4.55,.57,1.90,5.22),
   gardenBridge,
@@ -39,16 +69,12 @@ export const garden={
   {id:'bamboo',x:4.37,z:-4.32,w:2.85,d:2.65,color:0x4e6350,surface:'stone'},
  ],
  walls:[
-  wall('garden-west','西侧园墙',-5.85,0,11.3,'z',1.82),
-  wall('garden-north','北侧园墙',0,-5.65,11.7,'x',1.91),
-  wall('garden-east','东侧园墙',5.85,0,11.3,'z',1.50),
-  wall('garden-front','临巷白墙',.81,5.65,7.63,'x',1.05),
-  wall('front-west','西南白墙',-4.45,5.13,2.8,'x',1.28),
-  wall('front-step','南墙转角',-3.05,5.39,.52,'z',1.18),
-  wall('entry-screen','入口漏窗墙',4.56,3.66,2.58,'x',1.70),
-  wall('entry-return','小院折墙',3.29,3.15,1.05,'z',1.34),
-  wall('entry-inner','小院侧墙',2.95,2.64,.68,'x',1.34),
-  wall('bamboo-front','竹庭南墙',3.46,-2.99,1.04,'x',1.52),
+  ...perimeter,
+  wallBetween('entry-return','小院迎景折墙',[3.10,3.41],[3.66,4.17],1.68),
+  wallBetween('entry-screen','小院斜屏墙',[3.66,4.17],[5.02,4.34],1.84),
+  wallBetween('entry-inner','小院短屏墙',[5.02,4.34],[5.65,4.86],1.53),
+  wallBetween('bamboo-front','竹庭南墙',[3.06,-3.05],[4.05,-3.04],1.65),
+  wallBetween('bamboo-east-return','竹庭门侧白墙',[5.48,-3.04],[6.27,-3.04],1.61),
   wall('bamboo-west','竹庭西墙',2.945,-4.89,1.52,'z',1.55),
   wall('hall-back','水厅后墙',-.14,-5.53,4.33,'x',1.85),
   wall('hall-west','水厅西墙',-2.30,-4.64,1.78,'z',1.63),
@@ -68,7 +94,7 @@ export const garden={
  drip:{room:'gallery',x:-4.44,z:2.81,top:1.98},
 };
 export const gardenWalkTargets={
- yard:{x:5.25,z:5.14},gallery:{x:-4.86,z:1.51},pavilion:{x:-3.87,z:-.52},
+ yard:{x:5.68,z:6.09},gallery:{x:-4.86,z:1.51},pavilion:{x:-3.87,z:-.52},
  living:{x:.73,z:-4.25},bamboo:{x:4.85,z:-4.15},
 };
 export const gardenPassages=[
@@ -82,7 +108,7 @@ export const gardenRest={
  pavilionSeat:{label:'坐下听雨',result:'坐在水亭',approach:{x:-3.85,z:-.15,room:'pavilion'},x:-3.22,y:.23,z:.21,angle:Math.PI,posture:'sit'},
 };
 export const gardenObstacles=[
- ...garden.walls.map(({x,z,length,axis})=>({x,z,w:axis==='x'?length:.17,d:axis==='z'?length:.17})),
+ ...garden.walls.map(({x,z,length,axis,angle})=>({x,z,w:axis==='x'?length:.17,d:axis==='z'?length:.17,angle})),
  {x:-3.22,z:.20,w:1.01,d:.31}, {x:3.35,z:1.35,w:.66,d:.67},
  {x:3.64,z:-4.98,w:1.05,d:.68},
 ];

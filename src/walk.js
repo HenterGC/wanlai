@@ -1,6 +1,6 @@
 import {weatherProfiles} from './weather.js';
 import {apartmentFurniture} from './apartment-layout.js';
-import {gardenObstacles,inPond,onGardenBridge,gardenBridge,gardenBridgeHeight} from './garden-layout.js';
+import {gardenObstacles,inPond,onGardenBridge,gardenBridge,gardenBridgeHeight,insideGarden} from './garden-layout.js';
 import {bedroomBed,isApartment,isGarden,layout,passages} from './layout.js';
 
 const spacing=.20, body=.145;
@@ -29,7 +29,8 @@ function boundary(x,z,r){
 export function walkable(x,z,items=[]){
  if(Math.abs(x)>20||Math.abs(z)>20)return false;
  if(isGarden){
-  if(Math.abs(x)>6.44||z< -5.6||z>7.1||inPond(x,z))return false;
+  const street=z>=7.05&&z<=8.20&&Math.abs(x)<7.67;
+  if((!insideGarden(x,z)&&!street)||inPond(x,z))return false;
   if(!roomAt(x,z)&&[[-.09,0],[.09,0],[0,-.09],[0,.09]].some(([dx,dz])=>inPond(x+dx,z+dz)))return false;
  }
  if(!isGarden&&layout.rooms.some(room=>boundary(x,z,room))){

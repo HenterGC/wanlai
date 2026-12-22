@@ -10,7 +10,7 @@ const world=new T.Scene();
 world.fog=new T.FogExp2(0x526775,0);
 const camera=new T.OrthographicCamera();
 camera.position.set(...(isGarden?[10.4,16.7,22.5]:isApartment?[-7.5,14,22]:[10,11,15]));
-camera.lookAt(...(isGarden?[0,.38,.88]:isApartment?[.45,.64,2.25]:[-.27,.65,-.26]));
+camera.lookAt(...(isGarden?[.37,.38,.93]:isApartment?[.45,.64,2.25]:[-.27,.65,-.26]));
 const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
 const host=document.querySelector('#scene');
 host.append(renderer.domElement);
@@ -220,17 +220,12 @@ function wallTexture(kind){
 }
 for(const def of layout.walls){
  const {id,x,z,length,axis,h,color}=def;
- const root=group(world,x,0,z);root.rotation.y=axis==='x'?0:-Math.PI/2;
+ const root=group(world,x,0,z);root.rotation.y=def.angle??(axis==='x'?0:-Math.PI/2);
  root.userData={wall:id};targets.push(root);const panels=[];
  function panel(x,y,w,h){
   panels.push({o:box(root,x,y,0,w,h,.17,color),w,h});
  }
- if(isGarden&&id==='entry-screen'){
-  panel(0,.37,length,.74);
-  panel(0,1.57,length,.26);
-  for(const side of [-1,1])panel(side*.90,1.10,.78,.72);
-  box(root,0,1.74,0,length+.10,.08,.25,0x3a4658);
- }else if(isGarden){
+ if(isGarden){
   panel(0,h/2,length,h);
   box(root,0,h+.035,0,length+.08,.075,.32,0x30394e);
   box(root,0,h+.09,0,length+.13,.058,.20,0x414a61);
@@ -1526,7 +1521,7 @@ for(const [x,y,z,w,d,turn] of (!isCottage?[]:[
 function resize(){
  const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;
  const aspect=w/h;
- const viewHeight=isGarden?Math.max(14.9,16.4/aspect):isApartment?Math.max(15.0,25.5/aspect):Math.max(12.1,17.0/aspect);
+ const viewHeight=isGarden?Math.max(16.1,20.1/aspect):isApartment?Math.max(15.0,25.5/aspect):Math.max(12.1,17.0/aspect);
  camera.left=-viewHeight*aspect/2;camera.right=-camera.left;
  camera.top=viewHeight/2;camera.bottom=-camera.top;camera.near=.1;camera.far=60;
  camera.updateProjectionMatrix();renderer.setSize(w,h);
