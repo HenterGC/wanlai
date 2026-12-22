@@ -1,12 +1,12 @@
 {
   "name": "sound-cottage",
-  "version": "7.1.0",
+  "version": "7.2.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "python3 -m http.server 4173 --bind 127.1.0.1",
+    "dev": "python3 -m http.server 4173 --bind 127.2.0.1",
     "build": "node scripts/build.mjs",
     "build:offline": "node scripts/build-offline.mjs",
-    "preview": "npm run build && python3 -m http.server 4173 --bind 127.1.0.1 --directory dist"
+    "preview": "npm run build && python3 -m http.server 4173 --bind 127.2.0.1 --directory dist"
   }
 }

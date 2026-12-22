@@ -39,7 +39,7 @@ export const pond=shore.flatMap(([x,z],i)=>{
  return [[x*.82+nx*.18,z*.82+nz*.18],[x*.18+nx*.82,z*.18+nz*.82]];
 });
 
-export const gardenBridge={...area('bridge','西湾石拱桥',-6.09,2.62,2.92,.80),axis:'x',rise:.73};
+export const gardenBridge={...area('bridge','西湾石拱桥',-6.17,2.62,2.56,.80),axis:'x',rise:.73};
 export const gardenStepping={...area('stepping','曲汀步石',-2.08,4.97,4.88,.93),axis:'x',rise:.06};
 export const gardenCrossings=[gardenBridge,gardenStepping];
 export const crossingAt=(x,z)=>gardenCrossings.find(c=>Math.abs(x-c.x)<=c.w/2&&Math.abs(z-c.z)<=c.d/2);
@@ -60,8 +60,8 @@ export const garden={
   area('north','水厅前岸',-3.20,-3.55,5.60,1.19),
   area('bamboo-back','后园竹径',3.03,-6.69,5.00,1.22),
   area('west-bank','叠水小径',-7.95,-1.64,1.62,3.02),
-  area('bridge-north','拱桥北岸',-7.15,-1.02,2.12,.77),
-  area('bridge-south','拱桥南岸',-7.15,2.55,2.07,.77),
+  area('bridge-east','拱桥东岸',-4.91,2.69,.48,1.22),
+  area('bridge-west','拱桥西岸',-7.68,2.62,.54,1.20),
   area('rock-court','花石小院',-6.81,5.52,2.85,2.75),
   area('stepping-west','西汀桥头',-4.80,4.96,.86,.91),
   area('stepping-east','东汀桥头',.47,5.03,.67,.92),

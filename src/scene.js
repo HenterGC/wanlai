@@ -15,7 +15,7 @@ const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
 const host=document.querySelector('#scene');
 host.append(renderer.domElement);
 renderer.domElement.setAttribute('aria-label','可点选的'+layout.name);
-renderer.setPixelRatio(Math.min(isGarden?1.35:2,devicePixelRatio));
+renderer.setPixelRatio(Math.min(2,devicePixelRatio));
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.autoUpdate=!isGarden;
 renderer.shadowMap.type=T.PCFShadowMap;
@@ -675,13 +675,29 @@ for(const land of layout.outdoorAreas){
   }
   continue;
  }
- const gardenTile=isGarden?material(floorColor,0,.78):null;
+ if(isGarden){
+  const tiles=[];
+  const palette=id==='entry'?[0x8a8281,0x918984,0x857e80,0x978d86]:[0x74757c,0x777981,0x6e717a,0x7c7c82];
+  for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){
+   random(); // Keep the seeded planting layout stable.
+   const tx=(j+.5)/cols*w-w*.5,tz=(i+.5)/rows*d-d*.5;
+   if(!inPond(x+tx,z+tz))tiles.push([tx,tz,palette[(i*5+j*7)%4]]);
+  }
+  if(tiles.length){
+   const batch=new T.InstancedMesh(new T.BoxGeometry(w/cols-.017,.015,d/rows-.017),material(0xffffff,0,.75),tiles.length);
+   const matrix=new T.Matrix4(),color=new T.Color();
+   tiles.forEach(([tx,tz,tint],index)=>{
+    batch.setMatrixAt(index,matrix.makeTranslation(tx,-.008,tz));
+    batch.setColorAt(index,color.setHex(tint));
+   });
+   batch.receiveShadow=true;root.add(batch);
+  }
+  continue;
+ }
  for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){
   const c=new T.Color(floorColor).multiplyScalar(.83+random()*.27);
-  const tx=(j+.5)/cols*w-w*.5,tz=(i+.5)/rows*d-d*.5;
-  if(isGarden&&inPond(x+tx,z+tz))continue;
-  const tile=gardenTile?material((id==='entry'?[0x8a8281,0x918984,0x857e80,0x978d86]:[0x74757c,0x777981,0x6e717a,0x7c7c82])[(i*5+j*7)%4]):new T.MeshStandardMaterial({color:c,map:land.surface==='stone'?null:lawnMap,roughness:.94});
-  if(!gardenTile)outsideTiles.push([tile,c]);
+  const tile=new T.MeshStandardMaterial({color:c,map:land.surface==='stone'?null:lawnMap,roughness:.94});
+  outsideTiles.push([tile,c]);
   box(root,(j+.5)/cols*w-w*.5,-.008,(i+.5)/rows*d-d*.5,w/cols-.017,.015,d/rows-.017,tile,false).receiveShadow=true;
  }
  if(!isCottage)continue;
@@ -1758,8 +1774,8 @@ export function animate(getState,onHit,onActivity,onMove){
    if(!sampleStart||document.hidden||ms-lastFrame>4000){sampleStart=ms;sampleFrames=0;}
    else if(++sampleFrames>=6&&ms-sampleStart>1500){
     const frameMs=(ms-sampleStart)/sampleFrames;
-    const ratio=renderer.getPixelRatio(),max=Math.min(1.35,devicePixelRatio);
-    const next=frameMs>45?Math.max(.72,ratio-.18):frameMs<19?Math.min(max,ratio+.08):ratio;
+    const ratio=renderer.getPixelRatio(),max=Math.min(2,devicePixelRatio);
+    const next=frameMs>45?Math.max(1,ratio-.18):frameMs<19?Math.min(max,ratio+.08):ratio;
     if(next!==ratio)renderer.setPixelRatio(next);
     sampleStart=ms;sampleFrames=0;
    }
