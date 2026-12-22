@@ -27,7 +27,7 @@ $('.stage').setAttribute('aria-label',layout.name+'场景');
 sceneSelect.onchange=()=>{
  if(saveTimer||hasSave&&state.timeRunning)saveNow();
  const url=new URL(location.href);
- if(sceneSelect.value==='cottage')url.searchParams.delete('scene');else url.searchParams.set('scene',sceneSelect.value);
+ url.searchParams.set('scene',sceneSelect.value);
  location.assign(url);
 };
 const walker=createWalker(walkTargets[layout.spawn]),street=createStreetLife(),skyLife=createSkyLife(),neighborhood=createNeighborhoodLife();
@@ -650,39 +650,39 @@ animate(()=>state,id=>audio.hit(id,.88),(dt,now)=>{
  }
  if(label!==lastLabel){lastLabel=label;renderListener();renderWalls();}
  $('#position').classList.toggle('walking',walker.pose.moving);
- if(!isGarden){
- const dogEnabled=state.weather!=='storm';
- state.passer=street(dt,point=>{
-  Object.assign(streetWalker,point);audio.update(state);
-  const surface=footSurface(point);audio.footstep(surface,true);
-  if(surface==='snow'){foot*=-1;addFootprint(point,point.angle,foot,now);}
- },()=>{
-  if(!dogEnabled)return;
-  const dog=Array.from(items.values()).find(item=>item.kind==='dog'&&!item.muted&&!item.ambient&&Math.hypot(item.x-streetWalker.x,item.z-streetWalker.z)<4);
-  if(dog)audio.hit(dog.id,.74,{duration:2.2,randomStart:true});
- });
- if(state.passer)Object.assign(streetWalker,state.passer);
- else streetWalker.presence=0;
  const previousTraffic=state.traffic;
- const roadUsers=[walker.pose];
- for(const item of items.values()){
-  if(item.kind==='person'&&!item.ambient)roadUsers.push(item.motionPosition?{...item,...item.motionPosition}:item);
- }
- state.traffic=neighborhood(dt,state.weather,(pose,duration)=>{
-  const track=streetTraffic[pose.kind];
-  Object.assign(track,pose);audio.update(state);
-  audio.hit(track.id,.92,{duration,rateSpread:0,randomStart:pose.kind==='dog'});
- },roadUsers);
- if(state.traffic)Object.assign(streetTraffic[state.traffic.kind],state.traffic);
- if(previousTraffic&&!state.traffic)streetTraffic[previousTraffic.kind].presence=0;
- audio.syncVehicle(state.traffic?.kind.endsWith('Pass')?state.traffic:null);
- state.flight=skyLife(dt,state,(pose,duration)=>{
-  const source=pose.kind==='bird'?skyBird:skyPlane;
-  Object.assign(source,pose);audio.update(state);
-  audio.hit(source.id,.78,{duration,rateSpread:.018});
- });
- if(state.flight)Object.assign(state.flight.kind==='bird'?skyBird:skyPlane,state.flight);
- else {skyBird.presence=0;skyPlane.presence=0;}
+ if(!isGarden){
+  const dogEnabled=state.weather!=='storm';
+  state.passer=street(dt,point=>{
+   Object.assign(streetWalker,point);audio.update(state);
+   const surface=footSurface(point);audio.footstep(surface,true);
+   if(surface==='snow'){foot*=-1;addFootprint(point,point.angle,foot,now);}
+  },()=>{
+   if(!dogEnabled)return;
+   const dog=Array.from(items.values()).find(item=>item.kind==='dog'&&!item.muted&&!item.ambient&&Math.hypot(item.x-streetWalker.x,item.z-streetWalker.z)<4);
+   if(dog)audio.hit(dog.id,.74,{duration:2.2,randomStart:true});
+  });
+  if(state.passer)Object.assign(streetWalker,state.passer);
+  else streetWalker.presence=0;
+  const roadUsers=[walker.pose];
+  for(const item of items.values()){
+   if(item.kind==='person'&&!item.ambient)roadUsers.push(item.motionPosition?{...item,...item.motionPosition}:item);
+  }
+  state.traffic=neighborhood(dt,state.weather,(pose,duration)=>{
+   const track=streetTraffic[pose.kind];
+   Object.assign(track,pose);audio.update(state);
+   audio.hit(track.id,.92,{duration,rateSpread:0,randomStart:pose.kind==='dog'});
+  },roadUsers);
+  if(state.traffic)Object.assign(streetTraffic[state.traffic.kind],state.traffic);
+  if(previousTraffic&&!state.traffic)streetTraffic[previousTraffic.kind].presence=0;
+  audio.syncVehicle(state.traffic?.kind.endsWith('Pass')?state.traffic:null);
+  state.flight=skyLife(dt,state,(pose,duration)=>{
+   const source=pose.kind==='bird'?skyBird:skyPlane;
+   Object.assign(source,pose);audio.update(state);
+   audio.hit(source.id,.78,{duration,rateSpread:.018});
+  });
+  if(state.flight)Object.assign(state.flight.kind==='bird'?skyBird:skyPlane,state.flight);
+  else {skyBird.presence=0;skyPlane.presence=0;}
  }
  if(((moved||state.passer||state.flight||state.traffic||Math.abs(nextSnow-state.snowCover)>.005)&&now-lastSound>.064)||(wasMoving&&!moved)||(previousTraffic&&!state.traffic)){
   lastSound=now;audio.update(state);

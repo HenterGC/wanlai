@@ -1,6 +1,6 @@
 import {apartment,apartmentPassages,apartmentConnections,apartmentWalkTargets,apartmentRest} from './apartment-layout.js';
 import {garden,gardenWalkTargets,gardenPassages,gardenRest} from './garden-layout.js';
-const requestedScene=new URLSearchParams(globalThis.location?.search).get('scene');
+const requestedScene=new URLSearchParams(globalThis.location?.search).get('scene')??globalThis.document?.documentElement?.dataset.defaultScene;
 export const isApartment=requestedScene==='apartment';
 export const isGarden=requestedScene==='garden';
 export const sceneId=isGarden?'garden':isApartment?'apartment':'cottage';
