@@ -174,7 +174,7 @@ function terrazzoTexture(){
 const terrazzo=isApartment?terrazzoTexture():null;
 for(const room of layout.rooms){
  const {id,x,z,w,d,color}=room;
- const floor=group(world,x,0,z);floor.userData={room:id,surface:'floor'};targets.push(floor);
+ const floor=group(world,x,room.y??0,z);floor.userData={room:id,baseY:room.y??0,surface:'floor'};targets.push(floor);
  box(floor,0,-.22,0,w,.42,d,outdoorRoom(id)?0x283a41:isApartment?0x555561:0x364157);
  if(isApartment&&id!=='balcony')box(floor,0,-.62,0,w,.82,d,0x4c4d53);
  if(isApartment&&id==='hall'){
@@ -1925,7 +1925,7 @@ export function animate(getState,onHit,onActivity,onMove){
   for(const def of layout.rooms){
    const label=labels.get(def.id);
    label.classList.toggle('current',listener.room===def.id&&!listener.placeName);
-   const offset=isGarden?[0,0]:isApartment?{bed:[.95,-.83],living:[.32,-.86],kitchen:[-.73,-.86],hall:[-3,.73],balcony:[.98,.55]}[def.id]:
+   const offset=(isGarden||isPondHouse)?[0,0]:isApartment?{bed:[.95,-.83],living:[.32,-.86],kitchen:[-.73,-.86],hall:[-3,.73],balcony:[.98,.55]}[def.id]:
     {bed:[-.54,.85],living:[.96,-.93],kitchen:[.48,-.19],yard:[-.83,.77]}[def.id];
    positionBadge(label,def.x+offset[0],.05,def.z+offset[1]);
   }

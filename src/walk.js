@@ -74,7 +74,7 @@ export function groundAt(x,z){
  if(room){
   const onRug=(room==='bed'&&Math.abs(x-1.26)<1.045&&Math.abs(z-2.35)<1.205)||
    (room==='living'&&Math.abs(x+2.64)<1.465&&Math.abs(z+1.99)<1.175);
-  return {x,z,y:0,room,placeName:null,surface:onRug?'carpet':room==='living'?'wood':room==='kitchen'?'tile':'stone'};
+  return {x,z,y:layout.rooms.find(r=>r.id===room)?.y??0,room,placeName:null,surface:onRug?'carpet':room==='living'?'wood':room==='kitchen'?'tile':'stone'};
  }
  const area=layout.outdoorAreas.find(r=>inside(x,z,r));
  const onStreet=z>6.45&&z<10.75;

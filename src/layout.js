@@ -8,7 +8,7 @@ export const isGarden=requestedScene==='garden';
 export const sceneId=isGarden?'garden':isApartment?'apartment':isPondHouse?'pond-house':'cottage';
 export const isCottage=!isApartment&&!isGarden&&!isPondHouse;
 export const outdoorRoom=room=>room==='yard'||(isApartment&&room==='balcony')||(isGarden&&['gallery','pavilion','bamboo'].includes(room));
-export const roomNames=isGarden?{yard:'园径',gallery:'临水廊',pavilion:'听雨亭',living:'水厅',bamboo:'竹庭'}:{bed:'卧室',living:'客厅',kitchen:'厨房',yard:isApartment?'楼下':'庭院',...(isApartment?{hall:'长走廊',balcony:'阳台'}:{})};
+export const roomNames=isGarden?{yard:'园径',gallery:'临水廊',pavilion:'听雨亭',living:'水厅',bamboo:'竹庭'}:{bed:'卧室',living:'客厅',kitchen:'厨房',yard:isApartment?'楼下':'庭院',...(isApartment?{hall:'长走廊',balcony:'阳台'}:isPondHouse?{study:'临水书房',listening:'听水间'}:{})};
 export const catalog=Object.fromEntries([
  ['tv','电视','table'],['pan','炒锅','table'],['chime','风铃','hang'],['radio','收音机','table'],
  ['fan','风扇','floor'],['clock','挂钟','hang'],['bucket','铁桶','floor'],['plant','盆栽','floorOrTable'],
@@ -91,14 +91,16 @@ export const layout=isGarden?garden:isApartment?apartment:isPondHouse?{
  drip:{x:3.34,z:.38,room:'yard'},
  outdoorAreas:[
   {id:'pond-path',name:'池边石径',room:'yard',x:3.48,z:1.75,w:1.0,d:2.61,y:-.36,surface:'stone'},
+  {id:'south-path',name:'南侧回游石径',room:'yard',x:2.05,z:3.98,w:7.65,d:1.03,y:-.36,surface:'stone'},
+  {id:'east-path',name:'东翼台阶',room:'yard',x:5.34,z:2.97,w:1.3,d:1.51,y:-.36,surface:'stone'},
   {id:'entry-path',name:'入户小径',room:'yard',x:-3.16,z:3.94,w:1.28,d:3.26,y:-.36,surface:'stone'},
  ],
  starting:[
   {id:'rain',kind:'rain',room:'yard',x:0,y:0,z:3,angle:0,muted:false,volume:.48},
-  {id:'pond-trickle',kind:'fountain',name:'石槽落水',room:'yard',x:2.53,y:-.12,z:2.15,angle:Math.PI/2,powered:true,muted:false,volume:.39},
+  {id:'pond-trickle',kind:'fountain',name:'石槽落水',room:'yard',x:2.88,y:-.12,z:1.65,angle:Math.PI/2,powered:true,muted:false,volume:.39},
  ],
 }:cottage;
-export const connections=isGarden?[['yard','living','hall-back',.48,1640]]:isApartment?apartmentConnections:isPondHouse?[['yard','living','茶室门右',.43,1450],['living','bed','卧室隔断',.30,820],['yard','kitchen','玄关矮墙',.25,1100]]:[
+export const connections=isGarden?[['yard','living','hall-back',.48,1640]]:isApartment?apartmentConnections:isPondHouse?[['yard','living','茶室门右',.43,1450],['living','bed','卧室隔断',.30,820],['yard','kitchen','玄关矮墙',.25,1100],['yard','listening','听水间低窗',.76,4200],['study','listening','书房隔墙',.44,1800]]:[
  ['bed','yard','bed-out',.20,510],['bed','living','bed-inner',.48,1590],
  ['living','kitchen','divider',.57,1900],['living','yard','living-out',.40,1040],
  ['bed','kitchen','bed-inner',.39,1270],['kitchen','yard','kitchen-side',.32,920],
