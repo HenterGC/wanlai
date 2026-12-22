@@ -17,7 +17,7 @@ const html=read('index.html')
  .replace('<link rel="stylesheet" href="./src/style.css">','<style>'+read('src/style.css')+'</style>')
  .replace('<script type="module" src="./src/main.js"></script>',
    ()=>'<script type="application/json" id="offline-audio">'+JSON.stringify(audio)+'</script><script type="module">'+bundle+'</script>')
- .replace('</html>','<!--\n'+read('vendor/LICENSE')+'\n--></html>');
+ .replace('</html>','<!--\n'+read('vendor/LICENSE')+'\n'+read('audio/SOURCES.md')+'\n--></html>');
 const output=process.argv[2]??path.join(root,'万籁-v'+version+'-离线试玩.html');
 writeFileSync(output,html);
 console.log('离线试玩已生成 '+output);

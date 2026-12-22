@@ -21,7 +21,7 @@ def create_server():
 
 def main():
     with create_server() as server:
-        url = f"http://127.0.0.1:{server.server_port}/?scene=garden"
+        url = f"http://127.0.0.1:{server.server_port}/"
         print(f"万籁已启动。\n项目目录：{ROOT}\n试玩地址：{url}\n按 Control+C 可结束。", flush=True)
         webbrowser.open(url)
         try:

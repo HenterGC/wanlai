@@ -1,3 +1,9 @@
 node_modules/
 dist/
 .DS_Store
+万籁-v*-离线试玩.html
+*.qoder.site
+.env*
+*.zip
+*.bundle
+__pycache__/
