@@ -1,22 +1,20 @@
-import {pondReflection} from './garden-reflection.js';
+import {gardenBeams} from './garden-beams.js';
 import {growCanopies} from './garden-canopies.js';
 import {addGardenPlanting,addGardenBamboo} from './garden-foliage.js';
-import {configureGardenWater} from './garden-water.js';
 import {addKoi} from './garden-koi.js';
 import {pond,inPond,gardenCrossings,crossingHeight,gardenRest,gardenOutline,insideGarden} from './garden-layout.js';
 
-export function furnishGarden({T,renderer,camera,layout,world,group,box,cylinder,beam,gem,mesh,material,targets,lantern,lowTree,gardenPlant,fixture,glow,lightTarget,random}){
+export function furnishGarden({T,layout,world,group,box,cylinder,gem,mesh,material,targets,lantern,lowTree,gardenPlant,fixture,glow,lightTarget,random}){
+ const {beam,finish}=gardenBeams(T);
  const wood=0x584036,roof=0x414f67;
  const outline=new T.Shape(pond.map(([x,z])=>new T.Vector2(x,-z)));
- const waterSurface=new T.MeshStandardMaterial({
-  color:0x456d70,roughness:.31,metalness:.04,transparent:true,opacity:.65,depthWrite:false,
+ const waterSurface=new T.MeshBasicMaterial({
+  color:0x38646d,transparent:true,opacity:.32,depthWrite:false,
  });
 
  const water=mesh(world,new T.ShapeGeometry(outline),waterSurface,0,-.09,0,false);
- const reflection=pondReflection(T,renderer,world,camera,water);
- const updateWater=configureGardenWater(T,waterSurface,reflection);
  water.renderOrder=1;
- const poolBed=mesh(world,new T.ShapeGeometry(outline),material(0x254650),0,-.257,0,false);
+ const poolBed=mesh(world,new T.ShapeGeometry(outline),new T.MeshBasicMaterial({color:0x244550}),0,-.257,0,false);
  poolBed.rotation.x=-Math.PI/2;
  const swimKoi=addKoi({T,world,group,mesh});
  water.rotation.x=-Math.PI/2;
@@ -209,7 +207,16 @@ export function furnishGarden({T,renderer,camera,layout,world,group,box,cylinder
   if(z<-2.64&&x>-6.3&&x<-2.4&&i%4===0)continue;
   rockyPlant(x,z,.35+random()*.31,i);
  }
- for(const [i,x,z] of [[0,-6.05,6.10],[1,-8.49,-.43],[2,2.80,4.83],[3,8.77,.63]]){
+ // A pierced limestone silhouette anchors the flower court.
+ const outlineStone=new T.Shape();
+ const rim=[[-.48,0],[-.52,.32],[-.30,.58],[-.42,.93],[-.24,1.22],[.10,1.31],[.42,1.11],[.34,.87],[.48,.60],[.24,.37],[.40,0]];
+ rim.forEach(([x,y],i)=>i?outlineStone.lineTo(x,y):outlineStone.moveTo(x,y));outlineStone.closePath();
+ for(const [x,y,rx,ry] of [[-.13,.91,.135,.17],[.17,.69,.11,.12],[-.11,.36,.13,.09]]){
+  const opening=new T.Path();opening.absellipse(x,y,rx,ry,0,Math.PI*2,true,.20);outlineStone.holes.push(opening);
+ }
+ const limestone=mesh(world,new T.ExtrudeGeometry(outlineStone,{depth:.29,bevelSize:.065,bevelThickness:.09,bevelSegments:1,curveSegments:5}),material(0x979190),-6.06,.02,6.05);
+ limestone.rotation.y=-.29;
+ for(const [i,x,z] of [[1,-8.49,-.43],[2,2.80,4.83],[3,8.77,.63]]){
   for(let j=0;j<6;j++){
    const a=j*2.4,r=.18+random()*.32;
    const stone=gem(world,x+Math.cos(a)*r,.15+j*.12,z+Math.sin(a)*r,.28+random()*.27,0x73757e,0);
@@ -235,7 +242,7 @@ export function furnishGarden({T,renderer,camera,layout,world,group,box,cylinder
    }
   }
  }
- blossomTree(-7.31,5.84);
+ blossomTree(-7.99,6.10);
  blossomTree(-5.36,-6.23);
  for(const [x,z,size] of [[-2.44,-3.52,.75],[-7.85,-2.95,.78],[1.32,-6.89,1.04],[7.26,-4.43,.75],[9.48,5.16,.80]]){
   const tree=group(world,x,0,z);
@@ -352,41 +359,11 @@ export function furnishGarden({T,renderer,camera,layout,world,group,box,cylinder
   }
  }
  gardenCrossings.forEach(buildCrossing);
- const glints=[];
- for(const [x,z,id,room] of [[-4.47,-2.58,'hall-main','living'],[5.60,1.07,'pavilion','pavilion'],[1.98,-3.83,'gallery-1','gallery'],[-6.95,.94,'arch-south','yard']]){
-  for(let i=0;i<17;i++){
-   const pz=z+i*.11,px=x+Math.sin(i*2.7)*.12;
-   if(!inPond(px,pz))continue;
-   const mat=new T.MeshBasicMaterial({color:0xffb16e,transparent:true,opacity:0,depthWrite:false});
-   const mark=mesh(world,new T.PlaneGeometry(.13+i*.025,.025),mat,px,-.087,pz,false);
-   mark.rotation.x=-Math.PI/2;mark.renderOrder=2;
-   glints.push({mark,id,room});
-  }
- }
- const rippleSites=[[-4.5,-1.8],[-2.1,-2.3],[.4,-2.67],[3.2,-2.9],[4.6,-1.2],[-1.35,.79],[.31,.66],[1.61,1.59],[-3.41,2.17],[.44,2.43],[3.64,2.62],[-2.93,5.91]];
- const rings=rippleSites.filter(([x,z])=>inPond(x,z)).map(([x,z])=>{
-  const mat=new T.MeshBasicMaterial({color:0x9dc5d7,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide});
-  const ring=mesh(world,new T.RingGeometry(.94,1,26),mat,x,-.085,z,false);
-  ring.rotation.x=-Math.PI/2;ring.renderOrder=2;
-  return ring;
- });
- return (clock,rainAmount,isLit,warmth,listener)=>{
-  reflection.refresh(clock);
+ finish();
+ return (clock,listener)=>{
   swimKoi(clock);
-  updateWater(clock,rainAmount,isLit,warmth);
   foam.forEach((dot,i)=>{dot.position.z=.70+((clock*.39+i*.127)%1)*.41;});
   for(const {tiles,zone} of roofs)tiles.visible=zone==='yard'||listener.room!==zone;
 
-  glints.forEach(({mark,id,room},i)=>{
-   const wave=Math.sin(clock*2.6+i*1.9);
-   mark.scale.x=1+wave*.29;
-   mark.material.opacity=isLit(id,room)?(.21+wave*.09)*(1-(i%17)*.041)*(.45+.55*warmth):0;
-  });
-  rings.forEach((ring,i)=>{
-   const phase=(clock*.81+i*.381)%1;
-   ring.visible=rainAmount>.02;
-   ring.scale.setScalar(.043+phase*.36);
-   ring.material.opacity=rainAmount*.55*(1-phase);
-  });
  };
 }

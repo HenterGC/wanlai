@@ -1,7 +1,7 @@
 // The loop keeps the entire school in the open pool, away from the stone ledge and deck.
 export function addKoi({T,world,group,mesh}){
  const bodyGeometry=new T.SphereGeometry(1,10,7);
- const paint=color=>new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.17,roughness:.72});
+ const paint=color=>new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.43,roughness:.72});
  const cream=paint(0xffe3c0),orange=paint(0xf37a42),vermillion=paint(0xd95034),gold=paint(0xf6b04f),ink=paint(0x382e32);
  const finGeometry=new T.BufferGeometry();
  finGeometry.setAttribute('position',new T.Float32BufferAttribute([
@@ -11,9 +11,9 @@ export function addKoi({T,world,group,mesh}){
  finGeometry.computeVertexNormals();
  const fins=paint(0xebaa87);fins.side=T.DoubleSide;
 
- const school=[[cream,vermillion],[gold,orange],[cream,orange],[orange,cream],[cream,ink],[gold,cream]].map(([base,spot],index)=>{
+ const school=[[cream,vermillion],[gold,orange],[cream,orange],[orange,cream]].map(([base,spot],index)=>{
   const fish=group(world);
-  fish.scale.setScalar([1,.81,.93,.73,.84,.68][index]);
+  fish.scale.setScalar([1.28,1.08,1.16,.96][index]);
   const oval=(parent,x,y,z,sx,sy,sz,material)=>{
    const part=mesh(parent,bodyGeometry,material,x,y,z,false);part.scale.set(sx,sy,sz);return part;
   };

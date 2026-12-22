@@ -63,7 +63,7 @@ export function addGardenPlanting({T,world,pond,inPond,layout,gardenCrossings,in
  };
  for(const [name,instances] of Object.entries(batches)){
   if(!instances.length)continue;
-  const material=new T.MeshStandardMaterial({color:0xffffff,flatShading:true,roughness:.85});
+  const material=new T.MeshLambertMaterial({color:0xffffff,});
   const mesh=new T.InstancedMesh(geometries[name],material,instances.length);
   const color=new T.Color();
   instances.forEach((instance,i)=>{
@@ -109,7 +109,7 @@ export function addGardenBamboo({T,world,beam,random}){
    }
   }
  }
- const material=new T.MeshStandardMaterial({color:0xffffff,flatShading:true,side:T.DoubleSide,roughness:.83});
+ const material=new T.MeshLambertMaterial({color:0xffffff,side:T.DoubleSide,});
  const bamboo=new T.InstancedMesh(leaf,material,entries.length),color=new T.Color();
  entries.forEach(([matrix,value],i)=>{bamboo.setMatrixAt(i,matrix);bamboo.setColorAt(i,color.set(value));});
  bamboo.receiveShadow=true;bamboo.computeBoundingSphere();world.add(bamboo);

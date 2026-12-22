@@ -31,7 +31,7 @@ export function growCanopies({T,world,beam,random}){
  }
  const pine=[0x426454,0x52745b,0x668060,0x748761];
  const maple=[0x904f43,0xb56353,0xc8715a,0x985144];
- for(const [x,z,h,r,palette] of [[-8.45,-3.8,2.8,1.28,pine],[-2.1,-3.64,2.31,1.05,maple],[-7.91,-2.0,1.85,.82,maple],[7.75,-5.81,2.65,1.0,pine],[-7.31,5.84,2.1,1.30,pine],[5.76,6.61,1.60,.75,pine],[1.62,-4.86,2.30,.98,pine]]){
+ for(const [x,z,h,r,palette] of [[-8.45,-3.8,2.8,1.28,pine],[-2.1,-3.64,2.31,1.05,maple],[-7.91,-2.0,1.85,.82,maple],[7.75,-5.81,2.65,1.0,pine],[-7.99,6.10,2.00,1.08,pine],[5.76,6.61,1.60,.75,pine],[1.62,-4.86,2.30,.98,pine]]){
   const fork=[x+.12,h*.47,z-.07];
   beam(world,[x,0,z],fork,h*.037,0x594840);
   for(let i=0;i<14;i++){
@@ -45,7 +45,7 @@ export function growCanopies({T,world,beam,random}){
     for(let k=0;k<12;k++){
      const angle=k*2.399+b;
      blade(px+Math.cos(angle)*.09,py+random()*.09,pz+Math.sin(angle)*.09,angle,.12+random()*.12,.06,.045,palette[k%4]);
-     if(z===5.84&&k%3===0)for(let petal=0;petal<5;petal++)
+     if(z===6.10&&k%3===0)for(let petal=0;petal<5;petal++)
       blade(px,py+.10,pz,petal*1.257,.084,.031,-.025,0xffdbcf);
     }
    }
@@ -55,6 +55,6 @@ export function growCanopies({T,world,beam,random}){
  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
  geometry.computeVertexNormals();
- const canopy=new T.Mesh(geometry,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.86}));
+ const canopy=new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,}));
  canopy.receiveShadow=true;world.add(canopy);
 }

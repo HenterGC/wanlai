@@ -15,7 +15,7 @@ const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
 const host=document.querySelector('#scene');
 host.append(renderer.domElement);
 renderer.domElement.setAttribute('aria-label','可点选的'+layout.name);
-renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+renderer.setPixelRatio(Math.min(isGarden?1.35:2,devicePixelRatio));
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.autoUpdate=!isGarden;
 renderer.shadowMap.type=T.PCFShadowMap;
@@ -28,7 +28,7 @@ moon.position.set(4,9,5);
 moon.castShadow=true;
 const shadowReach=isApartment?13:8;
 Object.assign(moon.shadow.camera,{left:-shadowReach,right:shadowReach,top:shadowReach,bottom:-shadowReach,near:.1,far:30});
-moon.shadow.mapSize.set(2048,2048);
+moon.shadow.mapSize.setScalar(isGarden?1024:2048);
 moon.shadow.normalBias=.028;
 world.add(moon);
 function surfacePattern(kind){
@@ -757,7 +757,7 @@ if(isApartment){
  slope.rotation.z=Math.atan2(-stairs.bottom,stairs.right-stairs.left);slope.userData={room:'yard'};targets.push(slope);
 }
 const updateGarden=isGarden?furnishGarden({
- T,renderer,camera,layout,world,group,box,cylinder,beam,gem,mesh,material,targets,lantern,lowTree,gardenPlant,fixture,glow,lightTarget,random,
+ T,layout,world,group,box,cylinder,beam,gem,mesh,material,targets,lantern,lowTree,gardenPlant,fixture,glow,lightTarget,random,
 }):null;
 // The street and neighboring roofs establish context without obstructing the cutaway.
 const streetColor=new T.Color(0x344153);
@@ -1749,9 +1749,21 @@ let rainAmount=.84,wetness=1,snowAmount=0,snowDepth=0,clock=0,lastFrame=0,lastDr
 export const canvas=renderer.domElement;
 export function animate(getState,onHit,onActivity,onMove){
  let nextShadow=0,motionUpdated=0,actorWasMoving=false,previewFlashAt=-10,nextPreviewFlash=null;
+ let sampleStart=0,sampleFrames=0;
  const frost=new T.Color(0xbecdd8);
  function frame(ms){
   requestAnimationFrame(frame);
+  // Use sustained visible frame intervals, excluding a return from a hidden tab.
+  if(isGarden){
+   if(!sampleStart||document.hidden||ms-lastFrame>4000){sampleStart=ms;sampleFrames=0;}
+   else if(++sampleFrames>=6&&ms-sampleStart>1500){
+    const frameMs=(ms-sampleStart)/sampleFrames;
+    const ratio=renderer.getPixelRatio(),max=Math.min(1.35,devicePixelRatio);
+    const next=frameMs>45?Math.max(.72,ratio-.18):frameMs<19?Math.min(max,ratio+.08):ratio;
+    if(next!==ratio)renderer.setPixelRatio(next);
+    sampleStart=ms;sampleFrames=0;
+   }
+  }
   const dt=Math.min(isGarden?.16:.05,(ms-lastFrame)/1000||.016);lastFrame=ms;clock+=dt;
   onActivity(dt,clock);
   const state=getState(),{listener,opened,time,rain,weather,lights,selected,bucket,placing}=state;
@@ -1807,7 +1819,7 @@ export function animate(getState,onHit,onActivity,onMove){
   }
   puddles.forEach((m,i)=>{m.opacity=wetness*((i===0||i===4||i===5)?.58*T.MathUtils.lerp(.24,1,warmth):.35);});
   crowns.forEach((m,i)=>{m.rotation.z=Math.sin(clock*1.35+i*.52)*(.012+profile.wind*.051);});
-  yardRain(clock,rainAmount);outsideRain(clock,rainAmount);updateGarden?.(clock,rainAmount,(id,room)=>lightOn(state,room,'garden-light-'+id),warmth,listener);
+  yardRain(clock,rainAmount);outsideRain(clock,rainAmount);updateGarden?.(clock,listener);
   for(const [o,side] of hinges)o.rotation.y=T.MathUtils.lerp(o.rotation.y,opened?-side*1.19:0,mix);
   const taps=state.items.get('windowRain')?.activity;
   const glassBurst=taps&&clock-taps.at<taps.duration;
@@ -1913,7 +1925,7 @@ export function animate(getState,onHit,onActivity,onMove){
    const p=(clock/period+delay)%1;
    o.scale.setScalar(.025+p*.22);o.material.opacity=rainAmount*(1-p)*.34;
   }
-  if(isGarden&&clock>=nextShadow){renderer.shadowMap.needsUpdate=true;nextShadow=clock+.25;}
+  if(isGarden&&clock>=nextShadow){renderer.shadowMap.needsUpdate=true;nextShadow=clock+(actorMoved?.35:1.2);}
   renderer.render(world,camera);
  }
  const l=getState().listener;spot.position.set(l.x,l.y,l.z);traveler.position.copy(spot.position);
