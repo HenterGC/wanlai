@@ -223,8 +223,9 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
  // Irregular blue-gray flagstones lead along the front wall and connect to the gate apron.
  const stone=[0x5f6772,0x646c75,0x595f69,0x696e75].map(color=>material(color,.10,.48));
  for(let row=0;row<3;row++){
-  let edge=-10.30-(row%2)*.34;
-  for(let i=0;i<27;i++){
+  let edge=-25.5-(row%2)*.34;
+  while(edge<25.5){
+   const i=Math.floor(edge*2)+56;
    const length=.61+random()*.24,z=8.29+row*.48+.055*Math.sin(i*.47);
    const slab=box(world,edge+length/2,-.062-row*.029,z,length-.022,.10,.455,stone[(i+row*2)%4],false);
    slab.receiveShadow=true;slab.rotation.y=(random()-.5)*.038;

@@ -46,7 +46,7 @@ export const garden={
  name:'苏州园林',spawn:'yard',
  outdoorGround:{...area('surroundings','园外',0,0,54,54,'grass'),y:-.28},
  outdoorAreas:[
-  area('lane','园外石巷',.20,7.68,15.8,1.01),
+  area('lane','园外石巷',.20,7.68,51,1.01),
   area('entry','入口小院',5.71,5.50,1.85,2.72),
   area('gate-apron','门前石阶',5.36,7.10,1.08,1.11),
   area('bamboo-back','竹庭石径',5.29,-5.72,1.67,1.45),
