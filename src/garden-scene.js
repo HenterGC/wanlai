@@ -1,5 +1,5 @@
 import {addKoi} from './garden-koi.js';
-import {pond,inPond,gardenBridge} from './garden-layout.js';
+import {pond,inPond,gardenBridge,gardenBridgeHeight} from './garden-layout.js';
 
 export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,material,targets,lantern,lowTree,gardenPlant,fixture,glow,lightTarget,random}){
  const wood=0x49372e,roof=0x343e53;
@@ -71,8 +71,8 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
   const dx=w/2-.23,dz=d/2-.19;
   lantern(x+dx*Math.cos(angleY)+dz*Math.sin(angleY),height-.31,z+dz*Math.cos(angleY)-dx*Math.sin(angleY),zone,key);
  }
- canopy(-4.96,.15,4.53,1.20,2.03,'gallery','gallery-middle',Math.PI/2-.08);
- canopy(-5.07,2.91,1.64,1.19,1.86,'gallery','gallery-front',Math.PI/2+.16);
+ canopy(-4.92,-.05,4.03,1.23,2.00,'gallery','gallery-middle',Math.PI/2-.15);
+ canopy(-5.04,2.55,2.48,1.18,1.77,'gallery','gallery-front',Math.PI/2+.20);
  canopy(-3.33,-.65,1.85,2.40,2.10,'pavilion','pavilion',0,true);
  canopy(-.14,-4.75,4.73,1.72,2.22,'living','hall-main');
  canopy(5.48,5.39,.85,.82,2.05,'yard','entrance-wall');
@@ -132,16 +132,16 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
  // Break up the shore with varied, low rock clusters and planted pockets.
  pond.forEach(([x,z],i)=>{
   const [nextX,nextZ]=pond[(i+1)%pond.length];
-  for(let j=0;j<3;j++){
-   const t=(j+.18)/3;
+  for(let j=0;j<(i%3===0?2:1);j++){
+   const t=(j+.38)/2;
    const px=x+(nextX-x)*t,pz=z+(nextZ-z)*t;
    const inWalkway=layout.outdoorAreas.some(a=>Math.abs(px-a.x)<a.w/2&&Math.abs(pz-a.z)<a.d/2);
-   if(inWalkway||(px< -2.6&&pz> -1.85&&pz<.62))continue;
-   const size=.15+((i*11+j*7)%13)*.016;
+   if(inWalkway||(px< -2.6&&pz> -1.85&&pz<.62)||Math.abs(px-gardenBridge.x)<.70&&Math.abs(pz-gardenBridge.z)<1.34)continue;
+   const size=.14+((i*11+j*7)%13)*.025;
    const rock=gem(world,px,.035,pz,size,[0x657075,0x737a83,0x586369][j],0);
    rock.scale.set(1.28,.68,.95);
    rock.rotation.y=(i+j)*1.17;
-   if(j===1&&i%2===0)gardenPlant(world,px,.07,pz,.21,i%4===0);
+   if(j===0&&i%3===1)gardenPlant(world,px,.07,pz,.21,i%4===0);
   }
  });
  const scholarRock=group(world,3.35,0,1.35);
@@ -217,12 +217,27 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
   box(world,x,2.04,z,w+.17,.16,.23,0x4e3932);
  }
 
- // A short stone viewing ledge projects into the inlet from the east bank.
- const bridge=gardenBridge;
- for(const x of [3.12,4.08])box(world,x,-.13,bridge.z,.17,.24,.37,0x5c616d);
- for(const side of [-1,1])box(world,bridge.x,-.037,bridge.z+side*.29,bridge.w,.09,.065,0x939397);
-
-
+ // Low cambered bridge, crossing the inlet parallel to the outer stone path.
+ const bridge=gardenBridge,deck=group(world,bridge.x,0,bridge.z);
+ deck.userData={surface:'floor',room:'yard',area:bridge.id,baseY:0,placeName:bridge.name};
+ targets.push(deck);
+ const segments=12,step=bridge.d/segments;
+ for(let i=0;i<segments;i++){
+  const z=-bridge.d/2+(i+.5)*step;
+  const y=gardenBridgeHeight(z+bridge.z);
+  const slope=(gardenBridgeHeight(z+bridge.z+step/2)-gardenBridgeHeight(z+bridge.z-step/2))/step;
+  const slab=box(deck,0,y-.087,z,bridge.w,.168,step+.011,[0x929091,0x9c9894,0x8d8a89][i%3],false);
+  slab.rotation.x=-Math.atan(slope);slab.receiveShadow=true;
+  for(const side of [-1,1]){
+   const curb=box(deck,bridge.w*.475*side,y+.036,z,.075,.075,step+.021,0xa19c95,false);
+   curb.rotation.x=slab.rotation.x;
+  }
+ }
+ for(const z of [-1.04,1.04])box(deck,0,-.054,z,bridge.w+.10,.25,.25,0x64636b);
+ for(const side of [-1,1]){
+  const g=group(world,bridge.x+side*.40,0,bridge.z);
+  for(const z of [-.95,0,.95])box(g,0,gardenBridgeHeight(bridge.z+z)+.087,z,.093,.175,.093,0xa7a096);
+ }
  // Low plants and stones break up the straight foreground edge.
  for(let i=0;i<18;i++){
   const x=-4.35+i*.47,z=4.78+Math.sin(i*1.8)*.23;
@@ -231,6 +246,10 @@ export function furnishGarden({T,layout,world,group,box,cylinder,beam,gem,mesh,m
    const stone=gem(world,x+.15,.06,z+.08,.16+random()*.11,0x626773,0);
    stone.scale.set(1.23,.65,.83);
   }
+ }
+ for(const [x,z,size] of [[-3.7,3.25,.44],[-3.0,3.78,.37],[-1.7,4.56,.35],[2.45,2.88,.35],[4.94,1.35,.50],[5.12,-.83,.39],[2.63,-3.32,.42]]){
+  gardenPlant(world,x,.02,z,size,true);
+  gardenPlant(world,x+.26,.01,z+.17,size*.74);
  }
  const glints=[];
  for(const [x,z,id,room] of [[.98,-2.90,'hall-main','living'],[-3.18,-.33,'pavilion','pavilion'],[2.50,-2.16,'hall-east-path','living']]){

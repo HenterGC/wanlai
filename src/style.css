@@ -60,3 +60,5 @@ header #scene-select{width:auto;max-width:180px;min-height:34px;color:#c3d4d9;ba
 @media(max-width:600px){.stage[data-scene=apartment] .room-tag{font-size:9px;padding:4px 5px}}
 
 .stage[data-scene=garden] .room-tag{font-size:11px}
+
+.stage[data-scene=garden] .pavilion-seat-tag{margin-top:10px}

@@ -657,6 +657,7 @@ function lowLamp(x,y,z){
  cylinder(world,x,y+.68,z,.12,.095,.04,ink,8);
 }
 for(const land of layout.outdoorAreas){
+ if(isGarden&&land.id==='bridge')continue;
  const {id,name,room,x,z,w,d,y}=land;
  const root=group(world,x,y,z);root.userData={surface:'floor',room,area:id,baseY:y,placeName:name};targets.push(root);
  const edgeColor={path:0x415748,garden:0x384f43,grove:0x344c43}[id]??0x3d5748;
@@ -671,6 +672,7 @@ for(const land of layout.outdoorAreas){
    const z=-d/2+(i+.5)*d/19;
    const curve=.36*Math.sin(z*1.14);
    for(const side of [-1,1]){
+    if(!walkable(x+curve+side*.245,z+land.z))continue;
     const paver=box(root,curve+side*.245,-.005,z,.474,.018,d/19-.019,
      material([0x767a80,0x85838a,0x777985][(i+(side>0?1:0))%3]),false);
     paver.rotation.y=Math.atan(.41*Math.cos(z*1.14));paver.receiveShadow=true;
@@ -1671,6 +1673,7 @@ export function pick(event,placement,kind,angle=0){
    return {...d,object:root,x:hit.point.x,y:hit.point.y,z:hit.point.z};
   }
   if(d.surface!=='floor')continue;
+  if(isGarden&&d.area==='bridge')return {invalid:'请把物品放在桥外，留出通行空间。'};
   if(surface==='outdoor'&&!outdoorRoom(d.room))return {invalid:'这个物品要放在屋外，可以点草坪或街边。'};
   const def=d.area===openGround.id?openGround:d.area?layout.outdoorAreas.find(r=>r.id===d.area):layout.rooms.find(r=>r.id===d.room);
   const x=T.MathUtils.clamp(hit.point.x,def.x-def.w/2+.12,def.x+def.w/2-.12);
@@ -1720,10 +1723,10 @@ for(const room of layout.rooms){
  const label=badge(roomNames[room.id],'room-tag',()=>canvas.dispatchEvent(new CustomEvent('listen-room',{detail:room.id})));
  label.dataset.room=room.id;labels.set(room.id,label);
 }
-const outsideLabels=(isGarden?layout.outdoorAreas.filter(area=>['entry','east','lane'].includes(area.id)):[...layout.outdoorAreas,streetPoint]).map(area=>({
+const outsideLabels=(isGarden?layout.outdoorAreas.filter(area=>['entry','east','lane','bridge'].includes(area.id)):[...layout.outdoorAreas,streetPoint]).map(area=>({
  area,el:badge(area.name,'room-tag outdoor-tag',()=>canvas.dispatchEvent(new CustomEvent('listen-room',{detail:area.id}))),
 }));
-const seatLabel=isGarden?badge('坐下听雨','room-tag',()=>canvas.dispatchEvent(new CustomEvent('garden-rest'))):null;
+const seatLabel=isGarden?badge('坐下听雨','room-tag pavilion-seat-tag',()=>canvas.dispatchEvent(new CustomEvent('garden-rest'))):null;
 const hitLabel=badge('屋檐滴水','drip-tag',()=>canvas.dispatchEvent(new CustomEvent('place-drip')));
 const placedLabel=badge('','item-tag');placedLabel.hidden=true;
 const scratch=new T.Vector3();

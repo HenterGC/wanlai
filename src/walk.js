@@ -1,6 +1,6 @@
 import {weatherProfiles} from './weather.js';
 import {apartmentFurniture} from './apartment-layout.js';
-import {gardenObstacles,inPond} from './garden-layout.js';
+import {gardenObstacles,inPond,onGardenBridge,gardenBridge,gardenBridgeHeight} from './garden-layout.js';
 import {bedroomBed,isApartment,isGarden,layout,passages} from './layout.js';
 
 const spacing=.20, body=.145;
@@ -51,6 +51,7 @@ export function walkable(x,z,items=[]){
 export function groundAt(x,z){
  const room=roomAt(x,z);
  if(isGarden){
+  if(onGardenBridge(x,z))return {x,z,y:gardenBridgeHeight(z),room:'yard',area:'bridge',placeName:gardenBridge.name,surface:'stone',sheltered:false};
   const def=layout.rooms.find(r=>r.id===room);
   const area=layout.outdoorAreas.find(r=>inside(x,z,r));
   return {x,z,y:0,room:room??'yard',placeName:room?null:area?.name,

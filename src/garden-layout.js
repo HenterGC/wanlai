@@ -1,11 +1,20 @@
 const area=(id,name,x,z,w,d,surface='stone')=>({id,name,room:'yard',x,z,w,d,y:0,surface});
 const wall=(id,name,x,z,length,axis,h)=>({id,name,x,z,length,axis,h,color:0xd2c8bd});
-export const pond=[
+const shore=[
  [-3.75,-2.93],[-2.65,-3.43],[.55,-3.30],[2.34,-2.75],[3.15,-1.75],
- [3.95,-1.13],[3.95,-.51],[3.13,-.36],[2.85,1.98],[1.52,3.22],
- [-.55,3.73],[-2.56,3.47],[-3.74,2.24],[-4.10,-.26],
+ [4.18,-1.32],[4.61,-.97],[4.45,-.56],[3.23,-.32],[3.04,.80],[2.85,1.98],[1.52,3.22],
+ [-.55,3.73],[-1.84,3.58],[-2.64,3.32],[-3.54,2.91],[-3.92,2.15],[-4.20,.76],[-4.10,-.26],
 ];
-export const gardenBridge=area('bridge','石梁观水台',3.65,-.82,1.43,.58);
+export const pond=shore.flatMap(([x,z],i)=>{
+ const [nx,nz]=shore[(i+1)%shore.length];
+ return [[x*.82+nx*.18,z*.82+nz*.18],[x*.18+nx*.82,z*.18+nz*.82]];
+});
+export const gardenBridge=area('bridge','东湾石桥',3.60,-.84,.85,2.46);
+export const onGardenBridge=(x,z)=>Math.abs(x-gardenBridge.x)<=gardenBridge.w/2&&Math.abs(z-gardenBridge.z)<=gardenBridge.d/2;
+export function gardenBridgeHeight(z){
+ const progress=Math.max(0,1-Math.abs(z-gardenBridge.z)/(gardenBridge.d/2));
+ return .28*progress*(2-progress);
+}
 export const garden={
  name:'苏州园林',spawn:'yard',
  outdoorGround:{...area('surroundings','园外',0,0,54,54,'grass'),y:-.28},
@@ -15,6 +24,8 @@ export const garden={
   area('south','南岸石径',-.37,4.11,7.83,.83),
   area('east','叠石小径',4.55,.57,1.90,5.22),
   gardenBridge,
+  area('bridge-north','桥北石径',4.10,-2.06,1.90,.62),
+  area('bridge-south','桥南石径',4.11,.43,1.89,.73),
   area('north','后廊',-.12,-3.49,8.22,.91),
   area('southwest','廊口',-4.51,4.05,1.24,1.29),
   area('entry-turn','入园转角',3.10,3.46,.90,1.07),
@@ -31,9 +42,12 @@ export const garden={
   wall('garden-west','西侧园墙',-5.85,0,11.3,'z',1.82),
   wall('garden-north','北侧园墙',0,-5.65,11.7,'x',1.91),
   wall('garden-east','东侧园墙',5.85,0,11.3,'z',1.50),
-  wall('garden-front','临巷白墙',-.61,5.65,10.48,'x',1.01),
+  wall('garden-front','临巷白墙',.81,5.65,7.63,'x',1.05),
+  wall('front-west','西南白墙',-4.45,5.13,2.8,'x',1.28),
+  wall('front-step','南墙转角',-3.05,5.39,.52,'z',1.18),
   wall('entry-screen','入口漏窗墙',4.56,3.66,2.58,'x',1.70),
   wall('entry-return','小院折墙',3.29,3.15,1.05,'z',1.34),
+  wall('entry-inner','小院侧墙',2.95,2.64,.68,'x',1.34),
   wall('bamboo-front','竹庭南墙',3.46,-2.99,1.04,'x',1.52),
   wall('bamboo-west','竹庭西墙',2.945,-4.89,1.52,'z',1.55),
   wall('hall-back','水厅后墙',-.14,-5.53,4.33,'x',1.85),
@@ -74,7 +88,7 @@ export const gardenObstacles=[
 ];
 export function inPond(x,z){
  // The roofed gallery and waterside platform project out above the shoreline.
- if([...garden.rooms,gardenBridge].some(r=>Math.abs(x-r.x)<=r.w/2&&Math.abs(z-r.z)<=r.d/2))return false;
+ if(onGardenBridge(x,z)||garden.rooms.some(r=>Math.abs(x-r.x)<=r.w/2&&Math.abs(z-r.z)<=r.d/2))return false;
  let inside=false;
  for(let i=0,j=pond.length-1;i<pond.length;j=i++){
   const [ax,az]=pond[i], [bx,bz]=pond[j];
